@@ -1,5 +1,4 @@
-# Bhagavad Gita – Learn & Explore
 User-agent: *
 Allow: /
 
-Sitemap: https://chandra-79.github.io/gita-learner/sitemap.xml
+Sitemap: https://gita-learner.chandralanka.com/sitemap.xml
