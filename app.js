@@ -13,6 +13,9 @@ function firstTime() {
   const was = k => k.replace('_', '.'), notes = Object.entries(load('gita_notes', {})).map(([k, v]) => [was(k), v]); // from the earlier version
   return { lang, script: lang === 'en' ? 'devanagari' : LANGS[lang][1], second: lang === 'en' ? 'roman' : '', look: 'auto', size: 1, at: '1.1', saved: load('gita_bookmarks', []).map(was), notes: Object.fromEntries(notes), learn: {} };
 }
+// Reading progress and days in a row, also brought over from the earlier version. "row" is { n: days, last: day number }.
+me.read ??= Object.fromEntries(Object.keys(load('gita_progress', {})).map(k => [k.replace('_', '.'), 1]));
+me.row ??= (o => { const d = new Date(o?.lastDate ?? NaN); return d > 0 && o.count > 0 ? { n: o.count, last: Math.floor((d - d.getTimezoneOffset() * 6e4) / DAY) } : { n: 0, last: 0 }; })(load('gita_streak', null));
 const keep = () => { try { localStorage.setItem('gita', JSON.stringify(me)); } catch {} };
 const t = k => LANGS[me.lang][2][k] ?? LANGS.en[2][k];
 
@@ -33,14 +36,26 @@ function dress() {
 }
 function nav(here) {
   const due = dueNow().length;
-  $('#nav').innerHTML = [['read', me.at], ['recite', 'recite'], ['review', 'review'], ['search', 'search']].map(([k, h]) => `<a href="#${h}"${here === k ? ' aria-current="page"' : ''}>${t(k)}${k === 'review' && due ? `<small>${due}</small>` : ''}</a>`).join('');
+  $('#nav').innerHTML = [['today', 'today'], ['read', me.at], ['recite', 'recite'], ['review', 'review'], ['search', 'search']].map(([k, h]) => `<a href="#${h}"${here === k ? ' aria-current="page"' : ''}>${t(k)}${k === 'review' && due ? `<small>${due}</small>` : ''}</a>`).join('');
 }
 const top = (left, right = '') => `<div class="top">${left}<span>${right}<button data-do="settings" aria-label="${t('settings')}">Aa</button></span></div>`;
+const say2 = (k, n) => t(k).replace('{n}', n);
+function active() { const d = today(), w = me.row; if (w.last !== d) me.row = { n: w.last === d - 1 ? w.n + 1 : 1, last: d }; }
+const rowNow = () => me.row.last >= today() - 1 ? me.row.n : 0;
+let reading; // a verse counts as read after five seconds on the screen, or when you go on from it
+function markRead(id) { active(); me.read[id] = 1; keep(); }
+const range = (a, b) => text.verses.filter(v => v.c >= a && v.c <= b).map(ref);
+const PLANS = {
+  beginner: () => '1.1 2.11 2.13 2.14 2.17 2.19 2.20 2.22 2.47 2.56 3.16 3.19 3.27 3.35 4.7 4.8 4.14 4.24 5.29 6.5 6.6 6.19 7.7 9.22 9.27 11.33 12.2 15.15 18.61 18.66'.split(' '),
+  essentials: () => '1.1 2.11 2.13 2.14 2.17 2.19 2.20 2.22 2.23 2.47 2.53 2.56 2.62 2.63 3.16 3.19 3.21 3.27 3.35 4.1 4.7 4.8 4.14 4.24 4.39 5.10 5.29 6.5 6.6 6.19 7.7 8.5 8.7 9.22 9.27 9.34 10.8 10.20 11.33 12.2 12.6 12.7 13.2 13.33 15.1 15.15 17.3 18.61 18.65 18.66'.split(' '),
+  karma: () => range(3, 5), journey: () => range(1, 18),
+};
 const where = v => `${t('chapter')} ${v.c} · ${t('verse')} ${v.n}`;
 
 function readView(i) {
   const v = text.verses[i], id = ref(v), prev = text.verses[i - 1], next = text.verses[i + 1];
-  me.at = id; keep();
+  me.at = id; keep(); clearTimeout(reading); reading = setTimeout(() => { if (here() === id && !document.hidden) markRead(id); }, 5000);
+  const plan = PLANS[me.plan]?.() ?? [], at = plan.indexOf(id), after = at < 0 ? null : plan[at + 1];
   main.innerHTML = `${top(`<a href="#chapters">${where(v)}</a>`)}
   <article aria-label="${where(v)}">
   <div class="sa" lang="${tag(me.script)}" dir="ltr">${show(lines(i, me.script))}</div>
@@ -49,15 +64,16 @@ function readView(i) {
   <p class="by">Annie Besant, 1922${me.lang === 'en' ? '' : ' · ' + t('meaning')}</p></article>
   ${me.learn[id] ? `<p class="soft small">${t('learning')}</p>` : `<a class="main-act" href="#recite/${id}">${t('learn')}</a>`}
   <div class="acts"><button data-do="save" aria-pressed="${me.saved.includes(id)}">${t(me.saved.includes(id) ? 'saved' : 'save')}</button>
-  <button data-do="note" aria-expanded="${!!me.notes[id]}">${t('note')}</button><button data-do="share">${t('share')}</button>${voice() ? `<button data-do="listen">${t('listen')}</button>` : ''}</div>
+  <button data-do="note" aria-expanded="${!!me.notes[id]}">${t('note')}</button><button data-do="share">${t('share')}</button><button data-do="image">${t('image')}</button>${voice() ? `<button data-do="listen">${t('listen')}</button>` : ''}</div>
   <textarea class="note" aria-label="${t('note')}"${me.notes[id] ? '' : ' hidden'}>${esc(me.notes[id] ?? '')}</textarea>
+  ${after ? `<p><a rel="plan" class="more" href="#${after}">${t('planNext')}: ${after}</a></p>` : ''}
   <div class="turn">${prev ? `<a rel="prev" href="#${ref(prev)}">${ref(prev)}</a>` : '<span></span>'}${next ? `<a rel="next" href="#${ref(next)}">${ref(next)}</a>` : ''}</div>`;
 }
 function chaptersView() {
   const [c0] = me.at.split('.').map(Number);
   main.innerHTML = `${top(`<a href="#${me.at}">${t('back')}</a>`)}<h1>${t('chapters')}</h1><ul class="list">${text.names.map(([, en], k) => {
     const c = k + 1, vs = text.verses.filter(v => v.c === c);
-    return `<li><details${c === c0 ? ' open' : ''}><summary class="row"><b>${c}</b><span><i lang="${tag(me.script)}">${esc(name(c))}</i><small lang="en">${en}</small></span></summary><div class="nums">${vs.map(v => `<a href="#${ref(v)}"${me.learn[ref(v)] || me.saved.includes(ref(v)) ? ' class="in"' : ''}>${v.n}</a>`).join('')}</div></details></li>`;
+    return `<li><details${c === c0 ? ' open' : ''}><summary class="row"><b>${c}</b><span><i lang="${tag(me.script)}">${esc(name(c))}</i><small lang="en">${en}</small></span></summary><div class="nums">${vs.map(v => `<a href="#${ref(v)}"${me.read[ref(v)] ? ' class="in"' : ''}>${v.n}</a>`).join('')}</div></details></li>`;
   }).join('')}</ul>`;
 }
 const rowOf = (id, href = id) => { const i = index.get(id); return `<li><a class="row" href="#${href}"><b>${id}</b><span><i lang="${tag(me.script)}" dir="ltr">${esc(lines(i, me.script).find(l => l[0] !== '@'))}</i></span></a></li>`; };
@@ -95,6 +111,7 @@ function reciteView(id) {
 }
 const grades = () => `<div class="grade"><button data-grade="0">${t('again')}</button><button data-grade="1">${t('hard')}</button><button data-grade="2">${t('good')}</button></div>`;
 function grade(id, g) {
+  active();
   const l = me.learn[id], box = !l ? 0 : g === 0 ? 0 : g === 1 ? l.box : Math.min(l.box + 1, GAPS.length - 1);
   if (!l && g === 0) { step = 1; shown.clear(); return reciteView(id); }
   me.learn[id] = { box, due: today() + (l && g === 0 ? 0 : GAPS[box]) };
@@ -115,6 +132,62 @@ function reviewView() {
   <div class="sa" lang="${tag(me.script)}" dir="ltr">${covered(i)}</div>${shown.size ? `<div class="en" lang="en" dir="ltr">${show(text.verses[i].en)}</div>` : ''}
   <div class="acts"><button data-do="all">${t('showAll')}</button></div>${grades()}`;
 }
+
+function todayView() {
+  const n = Object.keys(me.read).length, day = PLANS.essentials()[today() % 50], due = dueNow().length;
+  main.innerHTML = `${top('<span></span>')}<h1>${t('dayVerse')}</h1><ul class="list">${rowOf(day)}</ul>
+  <h2>${say2('read701', n)}</h2><div class="bar" aria-hidden="true"><i style="--n:${n / 7.01}%"></i></div>${rowNow() > 1 ? `<p class="soft small">${say2('streak', rowNow())}</p>` : ''}
+  ${due ? `<p><a class="more" href="#review">${t('due')}: ${due}</a></p>` : ''}
+  <h2>${t('plans')}</h2><ul class="list">${Object.entries(PLANS).map(([k, f]) => { const p = f(); return `<li><a class="row" href="#plan/${k}"><span>${t(k)}</span><small dir="ltr">${p.filter(x => me.read[x]).length} / ${p.length}</small></a></li>`; }).join('')}</ul>
+  <h2>${t('quiz')}</h2><p class="soft">${t('which')}</p><div class="acts lift">${[['en', 'English'], ...new Map([[me.script, SCRIPTS[me.script][0]], ['roman', SCRIPTS.roman[0]]])].map(([k, l]) => `<button data-quiz="${k}">${l}</button>`).join('')}</div>`;
+}
+function planView(k) {
+  if (!PLANS[k]) return todayView();
+  const p = PLANS[k](), left = p.find(x => !me.read[x]), done = p.filter(x => me.read[x]).length;
+  me.plan = k; keep();
+  main.innerHTML = `${top(`<a href="#today">${t('back')}</a>`)}<h1>${t(k)}</h1><p class="soft"><bdi dir="ltr">${done} / ${p.length}</bdi></p><div class="bar" aria-hidden="true"><i style="--n:${done / p.length * 100}%"></i></div>
+  ${left ? `<a class="main-act" href="#${left}">${t(done ? 'go' : 'start')}: ${left}</a>` : `<p>${t('planDone')}</p>`}
+  <div class="nums wide">${p.map(x => `<a href="#${x}"${me.read[x] ? ' class="in"' : ''}>${x}</a>`).join('')}</div>`;
+}
+
+// The quiz shows ten verses and asks for the chapter of each.
+let quiz;
+const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+async function startQuiz(kind) {
+  await needScript('roman');
+  quiz = { kind, at: 0, right: 0, ask: mix(text.verses.map((v, i) => i)).slice(0, 10).map(i => ({ i, from: mix([text.verses[i].c, ...mix([...Array(18).keys()].map(c => c + 1).filter(c => c !== text.verses[i].c)).slice(0, 3)]) })) };
+  if (here() === 'quiz') quizView(); else location.hash = 'quiz';
+}
+function quizView() {
+  if (!quiz) return todayView();
+  const q = quiz.ask[quiz.at];
+  if (!q) { main.innerHTML = `${top(`<a href="#today">${t('back')}</a>`)}<h1>${t('quiz')}</h1><p>${say2('score', quiz.right)}</p><button class="main-act" data-quiz="${quiz.kind}">${t('start')}</button>`; return; }
+  const c = text.verses[q.i].c, en = quiz.kind === 'en', body = (en ? text.verses[q.i].en : lines(q.i, quiz.kind)), told = q.said !== undefined;
+  main.innerHTML = `${top(`<a href="#today">${t('back')}</a>`, `<span class="small">${quiz.at + 1} / 10</span>&emsp;`)}<h1>${t('which')}</h1>
+  <div class="${en ? 'en' : 'sa'}" lang="${en ? 'en' : tag(quiz.kind)}" dir="ltr">${show(body)}</div>
+  <div class="choose">${q.from.map(x => `<button data-pick="${x}"${told ? ' disabled' : ''}${told && x === c ? ' class="yes"' : told && x === q.said ? ' class="no"' : ''}><b>${x}</b> <span lang="${tag(me.script)}">${esc(name(x))}</span></button>`).join('')}</div>
+  ${told ? `<p role="status">${q.said === c ? t('right') : `${t('wrong')} ${c}`} <a href="#${ref(text.verses[q.i])}">${ref(text.verses[q.i])}</a></p><button class="main-act" data-do="nextQ">${t('next')}</button>` : ''}`;
+}
+
+// Draws the verse as a picture to share, in the look that is showing.
+async function picture() {
+  const i = index.get(me.at), v = text.verses[i], css = getComputedStyle(document.documentElement), ink = k => css.getPropertyValue(k).trim();
+  const W = 1080, H = 1350, M = 96, sa = lines(i, me.script), all = [...sa, ...v.en].join(' ');
+  await Promise.all([document.fonts.load('48px Verse', all), document.fonts.load('30px UI', 'Gita')]);
+  const c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d');
+  const fold = ls => ls.flatMap(l => { const who = l[0] === '@', out = []; let now = ''; for (const w of l.replace('@', '').replace(/ (?=[।॥|]+$)/, '\u00a0').split(' ')) { const tryIt = now ? now + ' ' + w : w; if (now && g.measureText(tryIt).width > W - 2 * M) { out.push([now, who]); now = w; } else now = tryIt; } return [...out, [now, who]]; });
+  let k = 1, a, b, high;
+  do { g.font = `${50 * k}px Verse`; a = fold(sa); g.font = `${36 * k}px Verse`; b = fold(v.en); high = a.length * 84 * k + 70 + b.length * 54 * k; k -= .04; } while ((high > H - 330 || [...a].some(([l]) => { g.font = `${50 * (k + .04)}px Verse`; return g.measureText(l).width > W - 2 * M; })) && k > .3);
+  k += .04; g.fillStyle = ink('--bg'); g.fillRect(0, 0, W, H); g.textBaseline = 'alphabetic';
+  let y = Math.max(M + 40, (H - 130 - high) / 2) + 40 * k;
+  g.font = `${50 * k}px Verse`; for (const [l, who] of a) { g.fillStyle = ink(who ? '--soft' : '--ink'); g.fillText(l, M, y); y += 84 * k; }
+  y += 6; g.fillStyle = ink('--mark'); g.fillRect(M, y - 30 * k, 72, 4); y += 50;
+  g.font = `${36 * k}px Verse`; for (const [l, who] of b) { g.fillStyle = ink(who ? '--soft' : '--ink'); g.fillText(l, M, y); y += 54 * k; }
+  g.font = '28px UI'; g.fillStyle = ink('--soft'); g.fillText(`Bhagavad Gita ${me.at} · Annie Besant, 1922`, M, H - 80);
+  g.textAlign = 'right'; g.fillText('gita-learner.chandralanka.com', W - M, H - 80);
+  return new Promise(done => c.toBlob(done, 'image/png'));
+}
+const saveAs = (blob, file) => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e3); };
 
 // Searching ignores accents, and "sh" counts as "s", so "Kurukshetra", "kuruksetra" and "kurukṣetra" find the same verses.
 const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/sh/g, 's').replace(/ch/g, 'c');
@@ -181,6 +254,8 @@ function bringBack(d) { // a copy from this version, or an Export file from the 
   me.saved = [...new Set([...me.saved, ...(d.saved ?? d.bookmarks ?? []).map(was).filter(good)])];
   for (const [k, n] of Object.entries(d.notes ?? {})) if (good(was(k)) && typeof n === 'string' && !me.notes[was(k)]) me.notes[was(k)] = n;
   for (const [k, l] of Object.entries(d.learn ?? {})) if (good(k) && GAPS[l?.box] && Number.isFinite(l.due) && !me.learn[k]) me.learn[k] = { box: l.box, due: l.due };
+  for (const k of Object.keys(d.read ?? d.progress ?? {})) if (good(was(k))) me.read[was(k)] = 1;
+  if (d.row?.last > me.row.last && Number.isInteger(d.row.n)) me.row = { n: d.row.n, last: d.row.last };
   keep();
 }
 
@@ -191,7 +266,8 @@ function route() {
   const h = here(), [a, b] = h.split('/'), changed = last !== h;
   if (changed) { step = 0; shown.clear(); window.speechSynthesis?.cancel(); }
   last = h; let tab = 'read', title = 'Gita Learner';
-  if (a === 'recite') { tab = 'recite'; reciteView(b); } else if (a === 'review') { tab = 'review'; reviewView(); }
+  if (a === 'today' || a === 'plan' || a === 'quiz') { tab = 'today'; a === 'plan' ? planView(b) : a === 'quiz' ? quizView() : todayView(); }
+  else if (a === 'recite') { tab = 'recite'; reciteView(b); } else if (a === 'review') { tab = 'review'; reviewView(); }
   else if (a === 'search') { tab = 'search'; searchView(); } else if (a === 'chapters') chaptersView(); else if (a === 'about') aboutView();
   else { const i = index.get(a) ?? index.get(me.at) ?? 0; readView(i); title = `Gita ${ref(text.verses[i])}`; }
   document.title = title; nav(tab);
@@ -210,14 +286,23 @@ const DO = {
   listen: () => listen(current()),
   hide: () => { step++; shown.clear(); reciteView(current()); ($('[data-do=hide]') ?? $('[data-grade]')).focus(); },
   all: () => { if (here() === 'review') { for (let k = 0; k < 60; k++) shown.add(k); reviewView(); } else { step = 0; shown.clear(); reciteView(current()); } },
-  backup: () => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([JSON.stringify(me, null, 1)], { type: 'application/json' })), download: 'gita-learner.json' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e3); },
+  backup: () => saveAs(new Blob([JSON.stringify(me, null, 1)], { type: 'application/json' }), 'gita-learner.json'),
+  image: async () => {
+    const blob = await picture(), file = new File([blob], `gita-${me.at}.png`, { type: 'image/png' });
+    try { if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
+    saveAs(blob, file.name);
+  },
+  nextQ: () => { quiz.at++; quizView(); scrollTo(0, 0); main.focus({ preventScroll: true }); },
   restore: () => sheet.querySelector('[type=file]').click(),
 };
 document.addEventListener('click', e => {
   if (e.target === sheet) return sheet.close();
+  if (e.target.closest('[rel=next], [rel=plan]')) markRead(me.at);
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.do) DO[b.dataset.do](b);
   else if (b.dataset.word) { shown.add(+b.dataset.word); here() === 'review' ? reviewView() : reciteView(current()); ($('.w.off') ?? $('[data-do=hide], [data-grade]'))?.focus(); }
+  else if (b.dataset.quiz) startQuiz(b.dataset.quiz);
+  else if (b.dataset.pick) { const q = quiz.ask[quiz.at]; q.said = +b.dataset.pick; if (q.said === text.verses[q.i].c) quiz.right++; active(); keep(); quizView(); $('[data-do=nextQ]').focus(); }
   else if (b.dataset.grade) grade(current(), +b.dataset.grade);
 });
 document.addEventListener('change', async e => {

@@ -1,5 +1,5 @@
 // Keeps the whole app for offline use. Change VERSION with every release.
-const VERSION = 'gita-2.0.0';
+const VERSION = 'gita-2.1.0';
 const SHELL = ['./', 'fonts.css', 'style.css', 'look.js', 'app.js', 'strings.js', 'manifest.json', 'data/text.json', 'data/script-roman.json', 'fonts/tiro-devanagari-sanskrit.woff2', 'fonts/source-serif-4.woff2', 'fonts/source-serif-4-ext.woff2', 'fonts/source-sans-3.woff2', 'icons/icon.svg', 'icons/icon-192.png'];
 addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil((async () => {

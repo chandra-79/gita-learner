@@ -6,6 +6,7 @@ Home: https://gita-learner.chandralanka.com/
 - **Read** one verse at a time, in Devanagari, Roman or nine other scripts, with Annie Besant's English (1922).
 - **Recite** covers more of the verse at each step until only the first letters are left.
 - **Review** brings learnt verses back after 1, 3, 7, 14, 30, 60 and 120 days.
+- **Today** has a verse of the day, reading progress, four reading plans and a quiz.
 - **Search** in English, Sanskrit or plain Roman letters, or by number.
 
 Notes, saved verses and the review list stay in the reader's browser. Saved verses and notes from the first version are brought over.

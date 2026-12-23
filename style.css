@@ -11,7 +11,7 @@ a { color: inherit; }
 .skip:not(:focus) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; } .skip:focus { position: absolute; inset-inline-start: 16px; top: 12px; z-index: 9; background: var(--bg); padding: 8px; }
 main { max-width: 600px; margin: 0 auto; padding: 12px 24px calc(110px + env(safe-area-inset-bottom)); outline: 0; min-height: 100dvh; }
 #nav { position: fixed; z-index: 3; inset: auto 0 0; display: flex; justify-content: space-around; background: var(--bg); border-top: 1px solid var(--line); padding: 4px 8px env(safe-area-inset-bottom); }
-#nav a { display: flex; align-items: center; gap: 5px; min-height: 52px; padding: 0 8px; color: var(--soft); text-decoration: none; font-size: 14px; }
+#nav a { display: flex; align-items: center; gap: 5px; min-height: 52px; padding: 0 4px; color: var(--soft); text-decoration: none; font-size: 13px; }
 #nav a[aria-current] { color: var(--mark); font-weight: 600; }
 #nav small { font-size: 12px; color: var(--mark); }
 .top { display: flex; justify-content: space-between; align-items: center; color: var(--soft); font-size: 14px; }
@@ -42,6 +42,13 @@ h1 { font-size: 20px; font-weight: 600; margin: 20px 0 6px; } h2 { font-size: 15
 .nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); padding: 0 0 10px; }
 .nums a { min-height: 44px; display: grid; place-items: center; text-decoration: none; font-variant-numeric: tabular-nums; border-radius: 6px; }
 .nums a:hover { background: var(--lift); } .nums .in { color: var(--mark); font-weight: 600; }
+a.more { color: var(--mark); min-height: 44px; display: inline-flex; align-items: center; }
+.nums.wide { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); margin-top: 18px; }
+.bar { height: 4px; border-radius: 2px; background: var(--line); margin: 8px 0; } .bar i { display: block; height: 100%; width: var(--n); background: var(--mark); border-radius: 2px; }
+.lift { margin-top: 4px; } .lift button { color: var(--mark); }
+.choose { display: grid; gap: 8px; margin-top: 22px; } .choose button { text-align: start; padding: 9px 16px; border: 1px solid var(--line); border-radius: 10px; }
+.choose b { display: inline-block; min-width: 1.8em; font-weight: 400; color: var(--soft); } .choose span { font-family: Verse, serif; }
+.choose button:hover:enabled, .choose .yes { border-color: var(--mark); } .choose .yes { color: var(--mark); font-weight: 600; } .choose .no { text-decoration: line-through; color: var(--soft); }
 input[type=search], select { width: 100%; min-height: 46px; background: var(--lift); border: 1px solid var(--line); border-radius: 6px; padding: 0 12px; font-size: 16px; }
 .w { display: inline; min-height: 0; font: inherit; border-bottom: 2px solid transparent; }
 .nb { white-space: nowrap; }
