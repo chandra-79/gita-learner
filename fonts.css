@@ -11,3 +11,6 @@
 @font-face{font-family:'Verse';font-weight:400;font-display:swap;src:url(fonts/tiro-kannada.woff2) format('woff2');unicode-range:U+0951-0952, U+0964-0965, U+0B83, U+0C80-0CF3, U+1CD0, U+1CD2-1CD3, U+1CDA, U+1CF2, U+1CF4, U+200C-200D, U+20B9, U+25CC, U+A830-A835}
 @font-face{font-family:'Verse';font-weight:400;font-display:swap;src:url(fonts/tiro-tamil.woff2) format('woff2');unicode-range:U+0964-0965, U+0B82-0BFA, U+200C-200D, U+20B9, U+25CC}
 @font-face{font-family:'Verse';font-weight:400;font-display:swap;src:url(fonts/tiro-telugu.woff2) format('woff2');unicode-range:U+0951-0952, U+0964-0965, U+0B83, U+0C00-0C7F, U+1CD5-1CD6, U+1CD8, U+1CDA, U+1CF2, U+200C-200D, U+25CC}
+@font-face{font-family:'Show';font-weight:400;font-display:swap;src:url(fonts/rozha-one-devanagari-400-normal.woff2) format('woff2');unicode-range:U+0900-097F, U+200C-200D, U+20B9, U+25CC}
+@font-face{font-family:'Show';font-weight:400;font-display:swap;src:url(fonts/rozha-one-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF}
+@font-face{font-family:'Show';font-weight:400;font-display:swap;src:url(fonts/rozha-one-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+2212}

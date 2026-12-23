@@ -1,4 +1,6 @@
 import { LANGS, SCRIPTS } from './strings.js';
+import { ALSO, GITA, TOUR } from './about.js';
+import { WORLD, lotusOf, picture as thumb, scene } from './art.js';
 
 const $ = s => document.querySelector(s), main = $('#main'), sheet = $('#sheet');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -7,6 +9,7 @@ const today = () => { const d = new Date(); return Math.floor((d - d.getTimezone
 
 // Everything a reader keeps lives in this one record, on their device only.
 const load = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) ?? or; } catch { return or; } };
+const isNew = !['gita', 'gita_welcomed', 'gita_history'].some(k => load(k, null));
 let me = load('gita', null) ?? firstTime();
 function firstTime() {
   const lang = (navigator.languages ?? ['en']).map(l => l.slice(0, 2)).find(l => LANGS[l]) ?? 'en';
@@ -16,6 +19,10 @@ function firstTime() {
 // Reading progress and days in a row, also brought over from the earlier version. "row" is { n: days, last: day number }.
 me.read ??= Object.fromEntries(Object.keys(load('gita_progress', {})).map(k => [k.replace('_', '.'), 1]));
 me.row ??= (o => { const d = new Date(o?.lastDate ?? NaN); return d > 0 && o.count > 0 ? { n: o.count, last: Math.floor((d - d.getTimezoneOffset() * 6e4) / DAY) } : { n: 0, last: 0 }; })(load('gita_streak', null));
+const dayOf = d => Math.floor((d - d.getTimezoneOffset() * 6e4) / DAY);
+me.best ??= Math.max(load('gita_streak', {}).best || 0, me.row.n);
+me.days ??= Object.fromEntries(Object.keys(load('gita_reading_days', {})).map(k => new Date(k)).filter(d => d > 0).map(d => [dayOf(d), 1]));
+me.seen ??= [].concat(load('gita_history', [])).filter(h => h?.key).map(h => [h.key.replace('_', '.'), h.ts]);
 const keep = () => { try { localStorage.setItem('gita', JSON.stringify(me)); } catch {} };
 const t = k => LANGS[me.lang][2][k] ?? LANGS.en[2][k];
 
@@ -26,7 +33,7 @@ const lines = (i, s) => s === 'devanagari' ? text.verses[i].sa : scripts[s].vers
 const name = (c, s = me.script) => s === 'devanagari' ? text.names[c - 1][0] : scripts[s].names[c - 1];
 const ref = v => `${v.c}.${v.n}`, tag = s => SCRIPTS[s][1];
 const show = ls => ls.map(l => l[0] === '@' ? `<p class="who">${esc(l.slice(1))}</p>` : `<p>${esc(l.replace(/ (?=[।॥|]+$)/, '\u00a0'))}</p>`).join('');
-let quiet; const say = m => { $('#say').textContent = m; clearTimeout(quiet); quiet = setTimeout(() => $('#say').textContent = '', 2600); };
+let quiet; const say = (m, ms = 3000) => { $('#say').textContent = m; clearTimeout(quiet); quiet = setTimeout(() => $('#say').textContent = '', ms); };
 const dueNow = () => Object.entries(me.learn).filter(([, l]) => l.due <= today()).sort((a, b) => a[1].due - b[1].due).map(([k]) => k);
 
 function dress() {
@@ -36,14 +43,65 @@ function dress() {
 }
 function nav(here) {
   const due = dueNow().length;
-  $('#nav').innerHTML = [['today', 'today'], ['read', me.at], ['recite', 'recite'], ['review', 'review'], ['search', 'search']].map(([k, h]) => `<a href="#${h}"${here === k ? ' aria-current="page"' : ''}>${t(k)}${k === 'review' && due ? `<small>${due}</small>` : ''}</a>`).join('');
+  $('#nav').innerHTML = [['today', 'today'], ['read', me.at], ['recite', 'recite'], ['review', 'review'], ['search', 'search']].map(([k, h]) => `<a href="#${h}"${here === k ? ' aria-current="page"' : ''}>${ic(k)}<span>${t(k)}</span>${k === 'review' && due ? `<small>${due}</small>` : ''}</a>`).join('');
 }
-const top = (left, right = '') => `<div class="top">${left}<span>${right}<button data-do="settings" aria-label="${t('settings')}">Aa</button></span></div>`;
+// Small line drawings for the menu and the buttons.
+const ICON = {
+  today: 'M12 7a5 5 0 1 0 0 10a5 5 0 0 0 0-10ZM12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2M4.6 4.6L6 6M18 18l1.4 1.4M19.4 4.6L18 6M6 18l-1.4 1.4', read: 'M12 6C9 3.6 5.5 3.6 2.5 4.6V19c3-1 6.5-1 9.5 1.4c3-2.4 6.500-2.4 9.500-1.4V4.600C18.500 3.600 15 3.600 12 6ZM12 6v14',
+  recite: 'M12 20C6 19 3 15 2 10c3 0 5 1 6.500 3C8 9 9.500 5.500 12 3c2.500 2.500 4 6 3.500 10c1.500-2 3.500-3 6.500-3c-1 5-4 9-10 10Z', review: 'M4 12a8 8 0 0 1 14-5.300L20.500 9M20.500 3.500V9H15M20 12a8 8 0 0 1-14 5.300L3.500 15M3.500 20.500V15H9', search: 'M10.500 3.500a7 7 0 1 0 0 14a7 7 0 0 0 0-14ZM15.600 15.600L21 21',
+  save: 'M6 3.500h12V21l-6-4.500L6 21Z', done: 'M4 12.500l5.500 5.500L20.500 6.500', note: 'M4 20l1-5L16.500 3.500l4 4L9 19ZM14 6l4 4', share: 'M12 15V3M7.500 7L12 2.700L16.500 7M5 12v8.500h14V12', image: 'M3.500 4.500h17v15h-17ZM3.500 16l5-5l4.500 4.500l2.500-2.500l5 5M15.500 8.500h.1', listen: 'M4 9.500v5h3.500L12 19V5L7.500 9.500ZM15.500 9a4 4 0 0 1 0 6M18 6a8.500 8.500 0 0 1 0 12',
+};
+const ic = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
+
+// The picture behind each page. It stays put while the page changes, and fades to the next chapter's picture.
+let drawn;
+function stage(c, size) {
+  const root = document.documentElement, art = $('#art'), [deep, light] = WORLD[c];
+  document.body.dataset.stage = size; if (drawn === c) return;
+  drawn = c; me.tint = [deep, light]; root.style.setProperty('--deep', deep); root.style.setProperty('--light', light);
+  document.querySelectorAll('meta[name=theme-color]').forEach(m => m.content = deep);
+  const old = [...art.children], el = document.createElement('div'); el.innerHTML = scene(c); art.append(el);
+  if (old.length) { el.className = 'in'; setTimeout(() => old.forEach(x => x.remove()), 700); }
+}
+const cOf = id => +id.split('.')[0];
+// The top of every page: a picture with the title over it.
+function top(c, size, left, title, right = '') {
+  stage(c, size);
+  return `<header class="head"><div class="top">${left}<span>${right}<button data-do="settings" aria-label="${t('settings')}">Aa</button></span></div><div class="title">${title}</div></header>`;
+}
+const page = (c, size, left, title, body, right) => { main.innerHTML = `${top(c, size, left, title, right)}<div class="body">${body}<footer><a href="https://chandralanka.com/#gita-learner"><img class="on-day" src="icons/sun.svg" alt="" width="34" height="34"><img class="on-night" src="icons/sun-night.svg" alt="" width="34" height="34">chandralanka.com</a></footer></div>`; };
+const back = h => `<a href="#${h}">${t('back')}</a>`, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// A shower of petals, for a finished chapter, a reading milestone, a good quiz or a verse learnt.
+function petals(k = 46) {
+  if (calm()) return;
+  const box = document.createElement('div'); box.className = 'petals'; box.setAttribute('aria-hidden', 'true'); document.body.append(box);
+  for (let i = 0; i < k; i++) {
+    const p = document.createElement('i'), size = 10 + Math.random() * 16; box.append(p);
+    p.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size * 1.5}px;background:${['#f5b82e', '#ff8a3d', '#e2587f', '#ffd98a', '#d9472b'][i % 5]}`;
+    p.animate([{ transform: `translate(0,-12vh) rotate(${Math.random() * 360}deg)` }, { transform: `translate(${(Math.random() - .5) * 40}vw,112vh) rotate(${(Math.random() - .5) * 1400}deg)` }], { duration: 2600 + Math.random() * 2600, delay: Math.random() * 900, easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'both' });
+  }
+  setTimeout(() => box.remove(), 6400);
+}
 const say2 = (k, n) => t(k).replace('{n}', n);
-function active() { const d = today(), w = me.row; if (w.last !== d) me.row = { n: w.last === d - 1 ? w.n + 1 : 1, last: d }; }
+const MILES = [3, 7, 14, 21, 30, 50, 75, 100, 200, 365];
+function active() {
+  const d = today(), w = me.row;
+  me.days[d] = 1;
+  if (w.last === d) return;
+  me.row = { n: w.last === d - 1 ? w.n + 1 : 1, last: d }; me.best = Math.max(me.best, me.row.n);
+  if (MILES.includes(me.row.n)) { say(say2('mile', me.row.n)); petals(); }
+}
 const rowNow = () => me.row.last >= today() - 1 ? me.row.n : 0;
 let reading; // a verse counts as read after five seconds on the screen, or when you go on from it
-function markRead(id) { active(); me.read[id] = 1; keep(); }
+const unread = new Set(); // verses marked unread by hand stay unread until the app is opened again
+function markRead(id, byHand) {
+  if (unread.has(id) && !byHand) return;
+  const fresh = !me.read[id], c = +id.split('.')[0];
+  unread.delete(id); active(); me.read[id] = 1; keep();
+  const b = $('[data-do=read]'); if (b && me.at === id) { b.setAttribute('aria-pressed', true); b.lastChild.data = t('isRead'); }
+  if (fresh && range(c, c).every(x => me.read[x])) { say(`${t('chapter')} ${c}. ${t('chapterDone')}`, 5000); petals(70); }
+}
 const range = (a, b) => text.verses.filter(v => v.c >= a && v.c <= b).map(ref);
 const PLANS = {
   beginner: () => '1.1 2.11 2.13 2.14 2.17 2.19 2.20 2.22 2.47 2.56 3.16 3.19 3.27 3.35 4.7 4.8 4.14 4.24 5.29 6.5 6.6 6.19 7.7 9.22 9.27 11.33 12.2 15.15 18.61 18.66'.split(' '),
@@ -54,29 +112,38 @@ const where = v => `${t('chapter')} ${v.c} · ${t('verse')} ${v.n}`;
 
 function readView(i) {
   const v = text.verses[i], id = ref(v), prev = text.verses[i - 1], next = text.verses[i + 1];
-  me.at = id; keep(); clearTimeout(reading); reading = setTimeout(() => { if (here() === id && !document.hidden) markRead(id); }, 5000);
+  me.at = id; me.seen = [[id, Date.now()], ...me.seen.filter(([k]) => k !== id)].slice(0, 50); keep(); clearTimeout(reading); reading = setTimeout(() => { if (here() === id && !document.hidden) markRead(id); }, 5000);
   const plan = PLANS[me.plan]?.() ?? [], at = plan.indexOf(id), after = at < 0 ? null : plan[at + 1];
-  main.innerHTML = `${top(`<a href="#chapters">${where(v)}</a>`)}
+  page(v.c, 'mid', `<a href="#chapter/${v.c}">${t('chapter')} ${v.c}</a>`, `<h1 class="num">${id}</h1><p class="name" lang="${tag(me.script)}">${esc(name(v.c))}</p><p lang="en" dir="ltr">${text.names[v.c - 1][1]}</p>`, `
   <article aria-label="${where(v)}">
   <div class="sa" lang="${tag(me.script)}" dir="ltr">${show(lines(i, me.script))}</div>
   ${me.second && me.second !== me.script ? `<div class="also" lang="${tag(me.second)}" dir="ltr">${show(lines(i, me.second))}</div>` : ''}
   <div class="en" lang="en" dir="ltr">${show(v.en)}</div>
   <p class="by">Annie Besant, 1922${me.lang === 'en' ? '' : ' · ' + t('meaning')}</p></article>
   ${me.learn[id] ? `<p class="soft small">${t('learning')}</p>` : `<a class="main-act" href="#recite/${id}">${t('learn')}</a>`}
-  <div class="acts"><button data-do="save" aria-pressed="${me.saved.includes(id)}">${t(me.saved.includes(id) ? 'saved' : 'save')}</button>
-  <button data-do="note" aria-expanded="${!!me.notes[id]}">${t('note')}</button><button data-do="share">${t('share')}</button><button data-do="image">${t('image')}</button>${voice() ? `<button data-do="listen">${t('listen')}</button>` : ''}</div>
+  <div class="acts"><button data-do="save" aria-pressed="${me.saved.includes(id)}">${ic('save')}${t(me.saved.includes(id) ? 'saved' : 'save')}</button>
+  <button data-do="read" aria-pressed="${!!me.read[id]}">${ic('done')}${t(me.read[id] ? 'isRead' : 'markRead')}</button>
+  <button data-do="note" aria-expanded="${!!me.notes[id]}">${ic('note')}${t('note')}</button><button data-do="share">${ic('share')}${t('share')}</button><button data-do="image">${ic('image')}${t('image')}</button>${voice() ? `<button data-do="listen">${ic('listen')}${t('listen')}</button>` : ''}</div>
   <textarea class="note" aria-label="${t('note')}"${me.notes[id] ? '' : ' hidden'}>${esc(me.notes[id] ?? '')}</textarea>
+  ${ALSO[id] ? `<p class="also-see">${t('seeAlso')} ${ALSO[id].map(x => `<a href="#${x}">${x}</a>`).join('')}</p>` : ''}
   ${after ? `<p><a rel="plan" class="more" href="#${after}">${t('planNext')}: ${after}</a></p>` : ''}
-  <div class="turn">${prev ? `<a rel="prev" href="#${ref(prev)}">${ref(prev)}</a>` : '<span></span>'}${next ? `<a rel="next" href="#${ref(next)}">${ref(next)}</a>` : ''}</div>`;
+  <div class="turn">${prev ? `<a rel="prev" href="#${ref(prev)}">${ref(prev)}</a>` : '<span></span>'}<span>${v.n} / ${text.verses.filter(x => x.c === v.c).length}</span>${next ? `<a rel="next" href="#${ref(next)}">${ref(next)}</a>` : ''}</div>`);
 }
+const versesOf = c => text.verses.filter(v => v.c === c), readIn = c => versesOf(c).filter(v => me.read[ref(v)]).length;
 function chaptersView() {
-  const [c0] = me.at.split('.').map(Number);
-  main.innerHTML = `${top(`<a href="#${me.at}">${t('back')}</a>`)}<h1>${t('chapters')}</h1><ul class="list">${text.names.map(([, en], k) => {
-    const c = k + 1, vs = text.verses.filter(v => v.c === c);
-    return `<li><details${c === c0 ? ' open' : ''}><summary class="row"><b>${c}</b><span><i lang="${tag(me.script)}">${esc(name(c))}</i><small lang="en">${en}</small></span></summary><div class="nums">${vs.map(v => `<a href="#${ref(v)}"${me.read[ref(v)] ? ' class="in"' : ''}>${v.n}</a>`).join('')}</div></details></li>`;
-  }).join('')}</ul>`;
+  page(cOf(me.at), 'slim', back('today'), `<h1>${t('chapters')}</h1>`, `<ul class="gallery">${text.names.map(([, en], k) => {
+    const c = k + 1, all = versesOf(c).length, n = readIn(c);
+    return `<li><a href="#chapter/${c}"><img src="${thumb(c)}" alt="" loading="lazy"><b>${c}</b><span><i lang="${tag(me.script)}">${esc(name(c))}</i><small lang="en">${en}</small><small dir="ltr">${n} / ${all}</small></span><u style="--n:${n / all * 100}%"></u></a></li>`;
+  }).join('')}</ul>`);
 }
-const rowOf = (id, href = id) => { const i = index.get(id); return `<li><a class="row" href="#${href}"><b>${id}</b><span><i lang="${tag(me.script)}" dir="ltr">${esc(lines(i, me.script).find(l => l[0] !== '@'))}</i></span></a></li>`; };
+function chapterView(c) {
+  const vs = versesOf(c), n = readIn(c), next = vs.find(v => !me.read[ref(v)]) ?? vs[0], [, , id, words] = WORLD[c];
+  page(c, 'tall', `<a href="#chapters">${t('chapters')}</a>`, `<h1><span class="num">${c}</span> <span class="name" lang="${tag(me.script)}">${esc(name(c))}</span></h1><p lang="en" dir="ltr">${text.names[c - 1][1]}</p><p class="quote"><a href="#${id}" dir="ltr"><q lang="en">${words}</q> ${id}</a></p>`,
+    `<a class="main-act" href="#${ref(next)}">${t(n && n < vs.length ? 'go' : 'start')}: ${ref(next)}</a><p class="soft count"><bdi dir="ltr">${n} / ${vs.length}</bdi></p><div class="bar" aria-hidden="true"><i style="--n:${n / vs.length * 100}%"></i></div><div class="nums">${vs.map(v => `<a href="#${ref(v)}"${me.read[ref(v)] ? ' class="in"' : ''}>${v.n}</a>`).join('')}</div>
+    <ul class="list">${vs.map(v => rowOf(ref(v))).join('')}</ul>
+    <div class="turn">${c > 1 ? `<a rel="prev" href="#chapter/${c - 1}">${c - 1}</a>` : '<span></span>'}${c < 18 ? `<a rel="next" href="#chapter/${c + 1}">${c + 1}</a>` : ''}</div>`);
+}
+const rowOf = (id, href = id, more = '') => { const i = index.get(id); return `<li><a class="row" href="#${href}"><b>${id}</b><span><i lang="${tag(me.script)}" dir="ltr">${esc(lines(i, me.script).find(l => l[0] !== '@').replace(/ (?=[।॥|]+$)/, '\u00a0'))}</i>${more ? `<small>${more}</small>` : ''}</span></a></li>`; };
 
 // Reciting: each step covers more of the verse; at the last step only the first letter of each line is left.
 let step = 0, shown = new Set();
@@ -100,14 +167,14 @@ function reciteView(id) {
   const i = index.get(id);
   if (i === undefined) {
     const mine = Object.keys(me.learn).sort((a, b) => index.get(a) - index.get(b)), start = text.verses.filter(v => v.c === 12 && !me.learn[ref(v)])[0];
-    main.innerHTML = `${top('<span></span>')}<h1>${t('recite')}</h1><p class="soft">${t('first')}</p>${start ? `<a class="main-act" href="#recite/${ref(start)}">${t('start')} ${ref(start)}</a>` : ''}<ul class="list">${mine.map(k => rowOf(k, 'recite/' + k)).join('')}</ul>`;
+    page(12, 'mid', '<span></span>', `<h1>${t('recite')}</h1>`, `<p class="lead">${t('first')}</p>${start ? `<a class="main-act" href="#recite/${ref(start)}">${t('start')} ${ref(start)}</a>` : ''}<ul class="list">${mine.map(k => rowOf(k, 'recite/' + k)).join('')}</ul>`);
     return;
   }
   const v = text.verses[i];
-  main.innerHTML = `${top(`<a href="#${id}">${where(v)}</a>`)}<div class="steps" aria-hidden="true">${[0, 1, 2, 3].map(s => `<i${s <= step ? ' class="on"' : ''}></i>`).join('')}</div>
+  page(v.c, 'slim', `<a href="#${id}">${where(v)}</a>`, `<h1 class="num">${id}</h1>`, `<div class="steps" aria-hidden="true">${[0, 1, 2, 3].map(s => `<i${s <= step ? ' class="on"' : ''}></i>`).join('')}</div>
   <div class="sa" lang="${tag(me.script)}" dir="ltr">${covered(i)}</div>${step ? `<p class="soft small">${t('hidden')}</p>` : `<div class="en" lang="en" dir="ltr">${show(v.en)}</div>`}
   ${step < 3 ? `<button class="main-act" data-do="hide">${t('hideMore')}</button>` : grades()}
-  <div class="acts">${step ? `<button data-do="all">${t('showAll')}</button>` : ''}${voice() ? `<button data-do="listen">${t('listen')}</button>` : ''}</div>`;
+  <div class="acts">${step ? `<button data-do="all">${t('showAll')}</button>` : ''}${voice() ? `<button data-do="listen">${ic('listen')}${t('listen')}</button>` : ''}</div>`);
 }
 const grades = () => `<div class="grade"><button data-grade="0">${t('again')}</button><button data-grade="1">${t('hard')}</button><button data-grade="2">${t('good')}</button></div>`;
 function grade(id, g) {
@@ -117,37 +184,61 @@ function grade(id, g) {
   me.learn[id] = { box, due: today() + (l && g === 0 ? 0 : GAPS[box]) };
   if (l && g === 0) again.push(id);
   keep(); step = 0; shown.clear();
-  if (!l) { say(t('done')); const next = text.verses[index.get(id) + 1]; location.hash = next ? 'recite/' + ref(next) : 'recite'; } else route();
+  if (!l) { say(t('done')); petals(26); const next = text.verses[index.get(id) + 1]; location.hash = next ? 'recite/' + ref(next) : 'recite'; } else route();
 }
 let again = [];
 function reviewView() {
   const due = dueNow(), id = due.find(k => !again.includes(k)) ?? due[0], mine = Object.entries(me.learn).sort((a, b) => a[1].due - b[1].due);
   if (!due.some(k => !again.includes(k))) again = [];
   if (!id) {
-    main.innerHTML = `${top('<span></span>')}<h1>${t('review')}</h1><p class="soft">${t(mine.length ? 'noneDue' : 'first')}</p>${mine.length ? '' : `<a class="main-act" href="#recite/12.1">${t('start')} 12.1</a>`}<ul class="list">${mine.map(([k]) => rowOf(k)).join('')}</ul>`;
+    page(6, 'mid', '<span></span>', `<h1>${t('review')}</h1>`, `<p class="lead">${t(mine.length ? 'noneDue' : 'first')}</p>${mine.length ? '' : `<a class="main-act" href="#recite/12.1">${t('start')} 12.1</a>`}<ul class="list">${mine.map(([k]) => rowOf(k)).join('')}</ul>`);
     return;
   }
   step = 3; const i = index.get(id); main.dataset.id = id;
-  main.innerHTML = `${top(`<a href="#${id}">${where(text.verses[i])}</a>`, `<span class="small">${t('due')}: ${due.length}</span>&emsp;`)}<h1 class="soft small">${t('key')}</h1>
+  page(text.verses[i].c, 'slim', `<a href="#${id}">${t('chapter')} ${text.verses[i].c}</a>`, `<h1 class="num">${id}</h1>`, `<p class="lead">${t('key')}</p>
   <div class="sa" lang="${tag(me.script)}" dir="ltr">${covered(i)}</div>${shown.size ? `<div class="en" lang="en" dir="ltr">${show(text.verses[i].en)}</div>` : ''}
-  <div class="acts"><button data-do="all">${t('showAll')}</button></div>${grades()}`;
+  <div class="acts"><button data-do="all">${t('showAll')}</button></div>${grades()}`, `<span class="chip">${t('due')}: ${due.length}</span>`);
 }
 
 function todayView() {
   const n = Object.keys(me.read).length, day = PLANS.essentials()[today() % 50], due = dueNow().length;
-  main.innerHTML = `${top('<span></span>')}<h1>${t('dayVerse')}</h1><ul class="list">${rowOf(day)}</ul>
-  <h2>${say2('read701', n)}</h2><div class="bar" aria-hidden="true"><i style="--n:${n / 7.01}%"></i></div>${rowNow() > 1 ? `<p class="soft small">${say2('streak', rowNow())}</p>` : ''}
-  ${due ? `<p><a class="more" href="#review">${t('due')}: ${due}</a></p>` : ''}
-  <h2>${t('plans')}</h2><ul class="list">${Object.entries(PLANS).map(([k, f]) => { const p = f(); return `<li><a class="row" href="#plan/${k}"><span>${t(k)}</span><small dir="ltr">${p.filter(x => me.read[x]).length} / ${p.length}</small></a></li>`; }).join('')}</ul>
-  <h2>${t('quiz')}</h2><p class="soft">${t('which')}</p><div class="acts lift">${[['en', 'English'], ...new Map([[me.script, SCRIPTS[me.script][0]], ['roman', SCRIPTS.roman[0]]])].map(([k, l]) => `<button data-quiz="${k}">${l}</button>`).join('')}</div>`;
+  const i = index.get(day), v = text.verses[i], part = [...Array(18).keys()].map(k => readIn(k + 1) / versesOf(k + 1).length);
+  page(v.c, 'tall', `<a href="#chapters">${t('chapters')}</a>`, `<h1 class="over">${t('dayVerse')} · ${day}</h1><div class="sa" lang="${tag(me.script)}" dir="ltr">${show(lines(i, me.script))}</div><div class="en" lang="en" dir="ltr">${show(v.en)}</div><a class="main-act" href="#${day}">${t('read')} ${day}</a>`, `
+  <section class="grow"><div class="bloom">${lotusOf(part, c => `${t('chapter')} ${c}, ${Math.round(part[c - 1] * 100)}%`)}<p dir="ltr"><b>${n}</b> / 701</p></div>
+  <div class="facts"><h2>${say2('read701', n)}</h2><a class="main-act" href="#${me.at}">${t('go')}: ${me.at}</a>
+  <ul class="list">${[['days', say2('streak', rowNow())], ['saved', me.saved.length], ['history', me.seen.length], ...(due ? [['review', due]] : [])].map(([k, x]) => `<li><a class="row" href="#${k}"><span>${t(k)}</span><small>${x}</small></a></li>`).join('')}</ul></div></section>
+  <h2 class="big">${t('plans')}</h2><ul class="gallery plans">${Object.entries(PLANS).map(([k, f], x) => { const p = f(), n = p.filter(x => me.read[x]).length; return `<li><a href="#plan/${k}"><img src="${thumb([5, 11, 3, 18][x])}" alt="" loading="lazy"><span><i>${t(k)}</i><small dir="ltr">${n} / ${p.length}</small></span><u style="--n:${n / p.length * 100}%"></u></a></li>`; }).join('')}</ul>
+  <section class="quiz"><img src="${thumb(17)}" alt="" loading="lazy"><h2 class="big">${t('quiz')}</h2><p>${t('which')}</p><div>${[['en', 'English'], ...new Map([[me.script, SCRIPTS[me.script][0]], ['roman', SCRIPTS.roman[0]]])].map(([k, l]) => `<button data-quiz="${k}">${l}</button>`).join('')}</div></section>
+  <ul class="list">${['gita', 'about', 'keys'].map(k => `<li><a class="row" href="#${k}"><span>${t(k)}</span></a></li>`).join('')}</ul>`);
+}
+const inner = (title, body, c = cOf(me.at)) => page(c, 'mid', back('today'), `<h1>${title}</h1>`, body);
+const PAGES = {
+  saved: () => inner(t('saved'), listOf(me.saved)),
+  history: () => inner(t('history'), listOf(me.seen.map(([k]) => k), Object.fromEntries(me.seen))),
+  days: () => {
+    const d = today(), from = d - 34, first = new Date(from * DAY).getUTCDay(), name = (n, o) => new Intl.DateTimeFormat(me.lang, { timeZone: 'UTC', ...o }).format(n * DAY);
+    inner(t('days'), `<p>${say2('streak', rowNow())}<br><span class="soft">${say2('best', me.best)}</span></p><h2>${t('weeks')}</h2>
+    <div class="cal">${[...Array(7).keys()].map(k => `<small aria-hidden="true">${name(3 + k, { weekday: 'narrow' })}</small>`).join('')}${'<i></i>'.repeat(first)}${[...Array(35).keys()].map(k => from + k).map(n => `<span class="${me.days[n] ? 'did' : ''}${n === d ? ' now' : ''}" role="img" aria-label="${name(n, { day: 'numeric', month: 'long' })}${me.days[n] ? ', ' + t('isRead') : ''}">${new Date(n * DAY).getUTCDate()}</span>`).join('')}</div>
+    <p class="miles">${MILES.map(n => `<span${me.best >= n ? ' class="did"' : ''}>${n}</span>`).join('')}</p>`);
+  },
+  gita: () => inner(t('gita'), `<div class="prose" lang="en" dir="ltr">${GITA}</div>`, 18),
+  keys: () => inner(t('keys'), `<ul class="list">${[['← →', `${t('back')} / ${t('next')}`], ['/', t('search')], ['R', t('markRead')], ['B', t('save')], ['N', t('note')], ['L', t('listen')], ['A', t('size')], ['P', t('plans')], ['Q', t('quiz')], ['?', t('keys')]].map(([k, w]) => `<li class="row"><kbd>${k}</kbd><span>${w}</span></li>`).join('')}</ul>`),
+};
+const listOf = (ids, when) => ids.length ? `<ul class="list">${ids.filter(k => index.has(k)).map(k => rowOf(k, k, when && new Intl.DateTimeFormat(me.lang, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(when[k]))).join('')}</ul>` : `<p class="soft">${t('empty')}</p>`;
+let stop = 0;
+function tour() {
+  const [h, p] = TOUR[stop], end = stop === TOUR.length - 1;
+  sheet.innerHTML = `<div class="top"><span dir="ltr">${stop + 1} / ${TOUR.length}</span><button data-do="close">${t('close')}</button></div><div lang="en" dir="ltr"><img src="${thumb([6, 5, 1, 12, 7, 9][stop])}" alt=""><h1>${h}</h1><p>${p}</p></div>
+  <div class="turn">${stop ? `<button data-do="tourBack">${t('back')}</button>` : '<span></span>'}<button class="main-act" data-do="${end ? 'close' : 'tourNext'}">${t(end ? 'start' : 'next')}</button></div>`;
+  if (!sheet.open) sheet.showModal(); $('dialog .main-act').focus();
 }
 function planView(k) {
   if (!PLANS[k]) return todayView();
   const p = PLANS[k](), left = p.find(x => !me.read[x]), done = p.filter(x => me.read[x]).length;
   me.plan = k; keep();
-  main.innerHTML = `${top(`<a href="#today">${t('back')}</a>`)}<h1>${t(k)}</h1><p class="soft"><bdi dir="ltr">${done} / ${p.length}</bdi></p><div class="bar" aria-hidden="true"><i style="--n:${done / p.length * 100}%"></i></div>
+  page({ beginner: 5, essentials: 11, karma: 3, journey: 18 }[k], 'mid', back('today'), `<h1>${t(k)}</h1><p><bdi dir="ltr">${done} / ${p.length}</bdi></p>`, `<div class="bar" aria-hidden="true"><i style="--n:${done / p.length * 100}%"></i></div>
   ${left ? `<a class="main-act" href="#${left}">${t(done ? 'go' : 'start')}: ${left}</a>` : `<p>${t('planDone')}</p>`}
-  <div class="nums wide">${p.map(x => `<a href="#${x}"${me.read[x] ? ' class="in"' : ''}>${x}</a>`).join('')}</div>`;
+  <div class="nums wide">${p.map(x => `<a href="#${x}"${me.read[x] ? ' class="in"' : ''}>${x}</a>`).join('')}</div>`);
 }
 
 // The quiz shows ten verses and asks for the chapter of each.
@@ -161,30 +252,36 @@ async function startQuiz(kind) {
 function quizView() {
   if (!quiz) return todayView();
   const q = quiz.ask[quiz.at];
-  if (!q) { main.innerHTML = `${top(`<a href="#today">${t('back')}</a>`)}<h1>${t('quiz')}</h1><p>${say2('score', quiz.right)}</p><button class="main-act" data-quiz="${quiz.kind}">${t('start')}</button>`; return; }
+  if (!q) { page(17, 'mid', back('today'), `<h1>${t('quiz')}</h1>`, `<p class="score"><b>${quiz.right}</b> / 10</p><p class="lead">${say2('score', quiz.right)}</p><button class="main-act" data-quiz="${quiz.kind}">${t('start')}</button>`); if (quiz.right > 6) petals(); return; }
   const c = text.verses[q.i].c, en = quiz.kind === 'en', body = (en ? text.verses[q.i].en : lines(q.i, quiz.kind)), told = q.said !== undefined;
-  main.innerHTML = `${top(`<a href="#today">${t('back')}</a>`, `<span class="small">${quiz.at + 1} / 10</span>&emsp;`)}<h1>${t('which')}</h1>
+  page(17, 'slim', back('today'), `<h1>${t('which')}</h1>`, `
   <div class="${en ? 'en' : 'sa'}" lang="${en ? 'en' : tag(quiz.kind)}" dir="ltr">${show(body)}</div>
   <div class="choose">${q.from.map(x => `<button data-pick="${x}"${told ? ' disabled' : ''}${told && x === c ? ' class="yes"' : told && x === q.said ? ' class="no"' : ''}><b>${x}</b> <span lang="${tag(me.script)}">${esc(name(x))}</span></button>`).join('')}</div>
-  ${told ? `<p role="status">${q.said === c ? t('right') : `${t('wrong')} ${c}`} <a href="#${ref(text.verses[q.i])}">${ref(text.verses[q.i])}</a></p><button class="main-act" data-do="nextQ">${t('next')}</button>` : ''}`;
+  ${told ? `<p role="status">${q.said === c ? t('right') : `${t('wrong')} ${c}`} <a href="#${ref(text.verses[q.i])}">${ref(text.verses[q.i])}</a></p><button class="main-act" data-do="nextQ">${t('next')}</button>` : ''}`, `<span class="chip" dir="ltr">${quiz.at + 1} / 10</span>`);
 }
 
 // Draws the verse as a picture to share, in the look that is showing.
 async function picture() {
   const i = index.get(me.at), v = text.verses[i], css = getComputedStyle(document.documentElement), ink = k => css.getPropertyValue(k).trim();
-  const W = 1080, H = 1350, M = 96, sa = lines(i, me.script), all = [...sa, ...v.en].join(' ');
+  const W = 1080, H = 1350, M = 80, sa = lines(i, me.script), all = [...sa, ...v.en].join(' ');
   await Promise.all([document.fonts.load('48px Verse', all), document.fonts.load('30px UI', 'Gita')]);
-  const c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d');
+  const c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d'), [deep, light] = WORLD[v.c], art = new Image();
+  art.src = thumb(v.c); await art.decode();
   const fold = ls => ls.flatMap(l => { const who = l[0] === '@', out = []; let now = ''; for (const w of l.replace('@', '').replace(/ (?=[।॥|]+$)/, '\u00a0').split(' ')) { const tryIt = now ? now + ' ' + w : w; if (now && g.measureText(tryIt).width > W - 2 * M) { out.push([now, who]); now = w; } else now = tryIt; } return [...out, [now, who]]; });
-  let k = 1, a, b, high;
-  do { g.font = `${50 * k}px Verse`; a = fold(sa); g.font = `${36 * k}px Verse`; b = fold(v.en); high = a.length * 84 * k + 70 + b.length * 54 * k; k -= .04; } while ((high > H - 330 || [...a].some(([l]) => { g.font = `${50 * (k + .04)}px Verse`; return g.measureText(l).width > W - 2 * M; })) && k > .3);
-  k += .04; g.fillStyle = ink('--bg'); g.fillRect(0, 0, W, H); g.textBaseline = 'alphabetic';
-  let y = Math.max(M + 40, (H - 130 - high) / 2) + 40 * k;
-  g.font = `${50 * k}px Verse`; for (const [l, who] of a) { g.fillStyle = ink(who ? '--soft' : '--ink'); g.fillText(l, M, y); y += 84 * k; }
-  y += 6; g.fillStyle = ink('--mark'); g.fillRect(M, y - 30 * k, 72, 4); y += 50;
-  g.font = `${36 * k}px Verse`; for (const [l, who] of b) { g.fillStyle = ink(who ? '--soft' : '--ink'); g.fillText(l, M, y); y += 54 * k; }
-  g.font = '28px UI'; g.fillStyle = ink('--soft'); g.fillText(`Bhagavad Gita ${me.at} · Annie Besant, 1922`, M, H - 80);
-  g.textAlign = 'right'; g.fillText('gita-learner.chandralanka.com', W - M, H - 80);
+  let k = 1.12, a, b, high;
+  do { k -= .04; g.font = `${54 * k}px Verse`; a = fold(sa); const wide = a.some(([l]) => g.measureText(l).width > W - 2 * M); g.font = `${36 * k}px Verse`; b = fold(v.en); high = a.length * 88 * k + 60 + b.length * 52 * k; if (!wide && high < H - 640) break; } while (k > .3);
+  // The picture fills the top, and fades into the chapter's deep colour where the words are.
+  const artH = Math.min(810, H - 130 - high), dark = `color-mix(in srgb, ${deep} 62%, #0d0806)`;
+  g.fillStyle = dark; g.fillRect(0, 0, W, H);
+  const up = Math.max(W / 800, artH / 600), w = 800 * up, h = 600 * up; g.drawImage(art, (W - w) / 2, (artH - h) / 2 > 0 ? 0 : (artH - h) / 2, w, h);
+  g.fillStyle = dark; g.fillRect(0, artH, W, H - artH);
+  for (let q = 0; q < 160; q++) { g.globalAlpha = (q / 160) ** 1.6; g.fillRect(0, artH - 160 + q, W, 1); } g.globalAlpha = 1;
+  let y = artH + 30 + 40 * k;
+  g.font = `${54 * k}px Verse`; for (const [l, who] of a) { g.fillStyle = who ? light : '#fff8ea'; g.fillText(l, M, y); y += 88 * k; }
+  g.fillStyle = light; g.fillRect(M, y - 34 * k, 90, 5); y += 40;
+  g.font = `${36 * k}px Verse`; for (const [l, who] of b) { g.fillStyle = who ? light : '#fff8ea'; g.fillText(l, M, y); y += 52 * k; }
+  g.font = '28px UI'; g.fillStyle = light; g.fillText(`Bhagavad Gita ${me.at} · Annie Besant, 1922`, M, H - 56);
+  g.textAlign = 'right'; g.fillText('gita-learner.chandralanka.com', W - M, H - 56);
   return new Promise(done => c.toBlob(done, 'image/png'));
 }
 const saveAs = (blob, file) => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e3); };
@@ -193,7 +290,7 @@ const saveAs = (blob, file) => { const a = Object.assign(document.createElement(
 const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/sh/g, 's').replace(/ch/g, 'c');
 let hay, asked = '';
 function searchView() {
-  main.innerHTML = `${top('<span></span>')}<h1>${t('search')}</h1><input type="search" aria-label="${t('search')}" placeholder="${t('find')}" value="${esc(asked)}" autocomplete="off"><div id="found"></div>`;
+  page(cOf(me.at), 'slim', '<span></span>', `<h1>${t('search')}</h1>`, `<input type="search" aria-label="${t('search')}" placeholder="${t('find')}" value="${esc(asked)}" autocomplete="off"><div id="found"></div>`);
   find(asked);
 }
 async function find(q) {
@@ -214,22 +311,35 @@ async function find(q) {
   }).join('')}</ul>` : `<p class="soft">${t('nothing')}</p>`;
 }
 function aboutView() {
-  main.innerHTML = `${top(`<a href="#${me.at}">${t('back')}</a>`)}<div lang="en" dir="ltr"><h1>${t('about')}</h1>
+  inner(t('about'), `<div class="prose" lang="en" dir="ltr">
   <p>The Sanskrit and English come from Annie Besant’s <i>Bhagavad-Gita</i>, 4th edition (1922), which is in the public domain in the United States. The transcription is by the volunteers of <a href="https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)">Wikisource</a>.</p>
   <p>We compared every verse with two other copies of the Sanskrit. Where both agreed against this edition we looked at the difference, and mostly followed them. Those verses are listed in the project’s notes.</p>
   <p>This is the 701-verse numbering, in which chapter 13 opens with Arjuna’s question. Many editions leave that verse out, so their numbers in chapter 13 are one lower.</p>
   <p>The other scripts are the same Sanskrit written in different letters by a program. They are not translations, and native readers have not checked them yet.</p>
+  <p>Each chapter’s picture is drawn from an image in its own verses, except the peacock feathers of chapter 12, which stand for Krishna. The words under each picture link to the verse.</p>
   <p>There is no recording of a reciter yet. “Listen” uses your device’s own voice, so do not learn pronunciation from it.</p>
-  <p>Your notes, saved verses and review list stay on this device.</p></div>`;
+  <p>Your notes, saved verses and review list stay on this device.</p>
+  <h2>Made by Chandra Lanka</h2>
+  <p class="links"><a href="https://chandralanka.com/#gita-learner">chandralanka.com</a><a href="https://techknowen.com">techknowen.com</a><a href="https://ajnacs.com">ajnacs.com</a><a href="https://vratha.chandralanka.com">Ganapati Vratha</a><a href="https://github.com/chandra-79/gita-learner">Code on GitHub</a></p></div>`);
 }
 
+// An Indian voice reads the Devanagari. Without one, an English voice reads the Roman letters, which is rougher.
 const deva = () => speechSynthesis.getVoices().find(v => /^(sa|hi|mr)\b/i.test(v.lang));
-const voice = () => 'speechSynthesis' in window && deva();
+const english = () => ['en-IN', 'en'].map(l => speechSynthesis.getVoices().find(v => v.lang.replace('_', '-').startsWith(l))).find(Boolean);
+const voice = () => 'speechSynthesis' in window && (deva() ?? (scripts.roman && english()));
+let nudge;
 function listen(id) {
+  clearInterval(nudge);
   if (speechSynthesis.speaking) return speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text.verses[index.get(id)].sa.join(' , ').replace(/[@।॥]/g, ' ').replace(/ऽ/g, '')), v = deva();
-  u.voice = v; u.lang = v.lang; u.rate = .7; speechSynthesis.speak(u); say(t('device'));
+  const v = voice(), i = index.get(id); if (!v) return;
+  const words = lines(i, deva() ? 'devanagari' : 'roman').join(' , ').replace(/[@।॥|]/g, ' ').replace(/[ऽ'’]/g, ''), u = new SpeechSynthesisUtterance(words);
+  u.voice = v; u.lang = v.lang; u.rate = .7; u.onend = u.onerror = () => clearInterval(nudge);
+  speechSynthesis.speak(u); say(t('device'));
+  nudge = setInterval(() => { speechSynthesis.pause(); speechSynthesis.resume(); }, 1e4); // Chrome falls silent after about 15 seconds otherwise
 }
+
+let installer;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
 function settings() {
   const pick = (k, label, opts) => `<label>${label}<select data-set="${k}">${opts.map(([v, n]) => `<option value="${v}"${String(me[k]) === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
@@ -239,7 +349,7 @@ function settings() {
   ${pick('script', t('script'), all)}${pick('second', t('second'), [['', t('none')], ...all])}
   ${pick('look', t('look'), [['auto', t('auto')], ['day', t('day')], ['night', t('night')]])}
   <label>${t('size')}<input type="range" min="0.8" max="1.6" step="0.1" value="${me.size}" data-set="size"></label>
-  <button class="line" data-do="backup">${t('backup')}</button><button class="line" data-do="restore">${t('restore')}</button><button class="line" data-do="about">${t('about')}</button><input type="file" accept="application/json,.json" hidden>`;
+  <button class="line" data-do="backup">${t('backup')}</button><button class="line" data-do="restore">${t('restore')}</button>${matchMedia('(display-mode: standalone)').matches ? '' : `<button class="line" data-do="install">${t('install')}</button>`}<button class="line" data-do="tour">${t('tour')}</button><button class="line" data-do="gita">${t('gita')}</button><button class="line" data-do="about">${t('about')}</button><input type="file" accept="application/json,.json" hidden>`;
   if (!sheet.open) sheet.showModal();
 }
 async function set(k, v) {
@@ -256,27 +366,34 @@ function bringBack(d) { // a copy from this version, or an Export file from the 
   for (const [k, l] of Object.entries(d.learn ?? {})) if (good(k) && GAPS[l?.box] && Number.isFinite(l.due) && !me.learn[k]) me.learn[k] = { box: l.box, due: l.due };
   for (const k of Object.keys(d.read ?? d.progress ?? {})) if (good(was(k))) me.read[was(k)] = 1;
   if (d.row?.last > me.row.last && Number.isInteger(d.row.n)) me.row = { n: d.row.n, last: d.row.last };
+  for (const k of Object.keys(d.days ?? {})) if (/^\d+$/.test(k)) me.days[k] = 1;
+  if (Number.isInteger(d.best)) me.best = Math.max(me.best, d.best);
   keep();
 }
 
 const here = () => decodeURIComponent(location.hash.slice(1));
-let last;
+let last, fresh;
 function route() {
   if (!text) return;
   const h = here(), [a, b] = h.split('/'), changed = last !== h;
-  if (changed) { step = 0; shown.clear(); window.speechSynthesis?.cancel(); }
+  if (changed) { step = 0; shown.clear(); window.speechSynthesis?.cancel(); clearInterval(nudge); }
   last = h; let tab = 'read', title = 'Gita Learner';
-  if (a === 'today' || a === 'plan' || a === 'quiz') { tab = 'today'; a === 'plan' ? planView(b) : a === 'quiz' ? quizView() : todayView(); }
+  if (Object.hasOwn(PAGES, a)) { tab = 'today'; PAGES[a](); title = $('h1').textContent; }
+  else if (a === 'today' || a === 'plan' || a === 'quiz') { tab = 'today'; a === 'plan' ? planView(b) : a === 'quiz' ? quizView() : todayView(); }
   else if (a === 'recite') { tab = 'recite'; reciteView(b); } else if (a === 'review') { tab = 'review'; reviewView(); }
-  else if (a === 'search') { tab = 'search'; searchView(); } else if (a === 'chapters') chaptersView(); else if (a === 'about') aboutView();
-  else { const i = index.get(a) ?? index.get(me.at) ?? 0; readView(i); title = `Gita ${ref(text.verses[i])}`; }
+  else if (a === 'search') { tab = 'search'; searchView(); } else if (a === 'chapters') chaptersView(); else if (a === 'chapter' && WORLD[+b]) chapterView(+b); else if (a === 'about') aboutView();
+  else { const i = index.get(a) ?? index.get(a + '.1') ?? index.get(me.at) ?? 0; readView(i); title = `Gita ${ref(text.verses[i])}`; }
   document.title = title; nav(tab);
+  if (changed) { main.classList.remove('fresh'); void main.offsetWidth; main.classList.add('fresh'); clearTimeout(fresh); fresh = setTimeout(() => main.classList.remove('fresh'), 1200); }
   if (changed) { scrollTo(0, 0); if (document.activeElement !== document.body) main.focus({ preventScroll: true }); if (a === 'search') $('input[type=search]').focus(); }
 }
 const current = () => here().startsWith('recite/') ? here().slice(7) : here() === 'review' ? main.dataset.id : me.at;
 
 const DO = {
-  settings, close: () => sheet.close(), about: () => { sheet.close(); location.hash = 'about'; },
+  settings, close: () => sheet.close(), about: () => { sheet.close(); location.hash = 'about'; }, gita: () => { sheet.close(); location.hash = 'gita'; },
+  tour: () => { stop = 0; tour(); }, tourNext: () => { stop++; tour(); }, tourBack: () => { stop--; tour(); },
+  install: async () => { sheet.close(); if (!installer) { say(t('installHow'), 7000); return; } const e = installer; installer = null; await e.prompt(); },
+  read: () => { const k = me.at; if (me.read[k]) { delete me.read[k]; unread.add(k); keep(); } else markRead(k, true); route(); $('[data-do=read]').focus(); },
   save: () => { const k = me.at; me.saved = me.saved.includes(k) ? me.saved.filter(x => x !== k) : [...me.saved, k]; keep(); route(); $('[data-do=save]').focus(); },
   note: b => { const n = $('.note'); n.hidden = !n.hidden; b.setAttribute('aria-expanded', !n.hidden); if (!n.hidden) n.focus(); },
   share: async () => {
@@ -315,13 +432,19 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || sheet.open || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-  if (e.key === '/') { e.preventDefault(); location.hash = 'search'; }
+  const key = { r: 'read', b: 'save', n: 'note', l: 'listen' }[e.key.toLowerCase()], go = { p: 'today', '?': 'keys' }[e.key.toLowerCase()];
+  if (key) { const b = $(`main [data-do=${key}]`); if (b) { e.preventDefault(); b.click(); } }
+  else if (e.key.toLowerCase() === 'a') { me.size = me.size >= 1.6 ? .8 : Math.round((me.size + .2) * 10) / 10; keep(); dress(); }
+  else if (e.key.toLowerCase() === 'q') startQuiz(me.lang === 'en' ? 'en' : me.script);
+  else if (go) location.hash = go;
+  else if (e.key === '/') { e.preventDefault(); location.hash = 'search'; }
   else if (e.key === 'ArrowRight') $('[rel=next]')?.click(); else if (e.key === 'ArrowLeft') $('[rel=prev]')?.click();
 });
 let x0, y0;
 main.addEventListener('touchstart', e => { [x0, y0] = [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true });
 main.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; if (Math.abs(dx) > 70 && Math.abs(dy) < 40 && !getSelection().toString()) $(dx < 0 ? '[rel=next]' : '[rel=prev]')?.click(); }, { passive: true });
 addEventListener('hashchange', route);
+addEventListener('offline', () => say(t('offline'), 6000));
 window.speechSynthesis?.addEventListener?.('voiceschanged', () => { if (text && !$('[data-do=listen]') && !sheet.open && document.activeElement === document.body) route(); });
 
 dress();
@@ -330,5 +453,7 @@ try {
   if (!SCRIPTS[me.script]) me.script = 'devanagari';
   try { await needScript(me.script); await needScript(me.second); } catch { me.script = 'devanagari'; me.second = ''; }
   text = got; keep(); route();
+  if (isNew && !location.hash) tour();
+  needScript('roman').then(() => { if (/^\d|^$/.test(here()) && !$('[data-do=listen]') && voice() && !sheet.open && document.activeElement === document.body) route(); }).catch(() => {});
 } catch { main.innerHTML = '<p>The verses could not be loaded. Check your connection and try again.</p>'; }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

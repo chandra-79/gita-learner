@@ -18,6 +18,10 @@ for (const s of Object.keys(SCRIPTS)) if (s !== 'devanagari') {
   const d = JSON.parse(read(`data/script-${s}.json`));
   if (d.names.length !== 18 || d.verses.length !== 701 || d.verses.some((ls, i) => ls.length !== verses[i].sa.length || ls.some(l => !l.trim() || /[\u0900-\u0963]/.test(l)))) fail(`script ${s} does not match the verses`);
 }
+const { ALSO, GITA } = await import('../about.js'), ids = new Set(verses.map(v => `${v.c}.${v.n}`));
+for (const x of [...Object.entries(ALSO).flat(2), ...[...GITA.matchAll(/href="#([\d.]+)"/g)].map(m => m[1])]) if (!ids.has(x)) fail(`about.js points to a missing verse: ${x}`);
+const { WORLD, scene } = await import('../art.js');
+for (let c = 1; c <= 18; c++) { const [, , id, words] = WORLD[c], v = verses.find(v => `${v.c}.${v.n}` === id); if (v?.c !== c || !v.en.join(' ').includes(words)) fail(`art.js: the words for chapter ${c} are not in ${id}`); if (/NaN|undefined/.test(scene(c))) fail(`art.js: broken picture for chapter ${c}`); }
 const want = Object.keys(LANGS.en[2]).length;
 for (const [k, [, s, w]] of Object.entries(LANGS)) if (!SCRIPTS[s] || Object.keys(w).length !== want || Object.values(w).some(x => !x)) fail(`language ${k} is incomplete`);
 const sw = read('sw.js');
