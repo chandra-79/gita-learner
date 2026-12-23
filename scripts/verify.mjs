@@ -18,6 +18,14 @@ for (const s of Object.keys(SCRIPTS)) if (s !== 'devanagari') {
   const d = JSON.parse(read(`data/script-${s}.json`));
   if (d.names.length !== 18 || d.verses.length !== 701 || d.verses.some((ls, i) => ls.length !== verses[i].sa.length || ls.some(l => !l.trim() || /[\u0900-\u0963]/.test(l)))) fail(`script ${s} does not match the verses`);
 }
+for (let c = 1; c <= 18; c++) {
+  const m = JSON.parse(read(`data/more-${c}.json`)), n = COUNTS[c - 1], bad = s => typeof s !== 'string' || !s.trim() || /undefined|[<>\u0001]/.test(s);
+  if (m.te.length !== n || m.words.length !== n || !m.outline.length) fail(`more-${c}: verses are missing`);
+  m.te.forEach((ls, i) => { if (ls.length !== 4 || ls.some(l => bad(l) || /[\u0900-\u0963A-Za-z]/.test(l))) fail(`${c}.${i + 1}: Telugu`); });
+  m.words.forEach((ws, i) => { if (ws.length < 3 || ws.some(([d, r, g]) => /[^\u0900-\u097f]/.test(d) || bad(r) || bad(g) || /[^A-Za-z ,'"()-]/.test(g))) fail(`${c}.${i + 1}: word meanings`); });
+  let at = 0; for (const [a, b, t] of m.hi) { if (a <= at || b < a || b > n || bad(t) || /[A-Za-z]/.test(t)) fail(`${c}.${a}: Hindi`); at = b; }
+  at = 0; for (const [a, b, ps] of m.notes) { if (a <= at || b < a || b > n || !ps.length || ps.some(([k, t]) => !/^[hp]$/.test(k) || bad(t))) fail(`${c}.${a}: commentary`); at = b; }
+}
 const { ALSO, GITA } = await import('../about.js'), ids = new Set(verses.map(v => `${v.c}.${v.n}`));
 for (const x of [...Object.entries(ALSO).flat(2), ...[...GITA.matchAll(/href="#([\d.]+)"/g)].map(m => m[1])]) if (!ids.has(x)) fail(`about.js points to a missing verse: ${x}`);
 const { WORLD, scene } = await import('../art.js');

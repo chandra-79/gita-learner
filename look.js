@@ -1,2 +1,3 @@
 // Runs before the first paint so the page never flashes in the wrong look.
-try { const s = JSON.parse(localStorage.getItem('gita') || '{}'); if (s.look && s.look !== 'auto') document.documentElement.dataset.look = s.look; if (s.tint) ['--deep', '--light'].forEach((k, i) => document.documentElement.style.setProperty(k, s.tint[i])); } catch {}
+// Dark, unless the visitor chose light here or on another chandralanka.com page. The shared choice is the cookie "mode".
+try { const s = JSON.parse(localStorage.getItem('gita') || '{}'), m = /(?:^|; )mode=(dark|light)/.exec(document.cookie)?.[1] ?? (s.look === 'day' ? 'light' : 'dark'); document.documentElement.dataset.look = m === 'light' ? 'day' : 'night'; if (s.tint) ['--deep', '--light'].forEach((k, i) => document.documentElement.style.setProperty(k, s.tint[i])); } catch { document.documentElement.dataset.look = 'night'; }

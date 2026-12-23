@@ -1,8 +1,7 @@
 name: Verify site
 
+# Started by hand only: syncing code must not start a run.
 on:
-  push:
-  pull_request:
   workflow_dispatch:
 
 jobs:

@@ -14,7 +14,7 @@ let me = load('gita', null) ?? firstTime();
 function firstTime() {
   const lang = (navigator.languages ?? ['en']).map(l => l.slice(0, 2)).find(l => LANGS[l]) ?? 'en';
   const was = k => k.replace('_', '.'), notes = Object.entries(load('gita_notes', {})).map(([k, v]) => [was(k), v]); // from the earlier version
-  return { lang, script: lang === 'en' ? 'devanagari' : LANGS[lang][1], second: lang === 'en' ? 'roman' : '', look: 'auto', size: 1, at: '1.1', saved: load('gita_bookmarks', []).map(was), notes: Object.fromEntries(notes), learn: {} };
+  return { lang, script: lang === 'en' ? 'devanagari' : LANGS[lang][1], second: lang === 'en' ? 'roman' : '', look: 'night', size: 1, at: '1.1', saved: load('gita_bookmarks', []).map(was), notes: Object.fromEntries(notes), learn: {} };
 }
 // Reading progress and days in a row, also brought over from the earlier version. "row" is { n: days, last: day number }.
 me.read ??= Object.fromEntries(Object.keys(load('gita_progress', {})).map(k => [k.replace('_', '.'), 1]));
@@ -23,11 +23,13 @@ const dayOf = d => Math.floor((d - d.getTimezoneOffset() * 6e4) / DAY);
 me.best ??= Math.max(load('gita_streak', {}).best || 0, me.row.n);
 me.days ??= Object.fromEntries(Object.keys(load('gita_reading_days', {})).map(k => new Date(k)).filter(d => d > 0).map(d => [dayOf(d), 1]));
 me.seen ??= [].concat(load('gita_history', [])).filter(h => h?.key).map(h => [h.key.replace('_', '.'), h.ts]);
+me.look = document.documentElement.dataset.look; // look.js has worked it out
 const keep = () => { try { localStorage.setItem('gita', JSON.stringify(me)); } catch {} };
 const t = k => LANGS[me.lang][2][k] ?? LANGS.en[2][k];
 
 let text, index = new Map(), scripts = {};
 const getJSON = async p => { const r = await fetch(p); if (!r.ok) throw new Error(p); return r.json(); };
+const more = {}, needMore = async c => more[c] ??= await getJSON(`data/more-${c}.json`); // translations, word meanings and commentary, one file a chapter
 async function needScript(s) { if (s && s !== 'devanagari' && !scripts[s]) scripts[s] = await getJSON(`data/script-${s}.json`); }
 const lines = (i, s) => s === 'devanagari' ? text.verses[i].sa : scripts[s].verses[i];
 const name = (c, s = me.script) => s === 'devanagari' ? text.names[c - 1][0] : scripts[s].names[c - 1];
@@ -39,7 +41,7 @@ const dueNow = () => Object.entries(me.learn).filter(([, l]) => l.due <= today()
 function dress() {
   const root = document.documentElement;
   root.lang = me.lang; root.dir = me.lang === 'ur' ? 'rtl' : 'ltr'; root.style.setProperty('--size', me.size);
-  if (me.look === 'auto') delete root.dataset.look; else root.dataset.look = me.look;
+  root.dataset.look = me.look;
 }
 function nav(here) {
   const due = dueNow().length;
@@ -69,7 +71,7 @@ function top(c, size, left, title, right = '') {
   stage(c, size);
   return `<header class="head"><div class="top">${left}<span>${right}<button data-do="settings" aria-label="${t('settings')}">Aa</button></span></div><div class="title">${title}</div></header>`;
 }
-const page = (c, size, left, title, body, right) => { main.innerHTML = `${top(c, size, left, title, right)}<div class="body">${body}<footer><a href="https://chandralanka.com/#gita-learner"><img class="on-day" src="icons/sun.svg" alt="" width="34" height="34"><img class="on-night" src="icons/sun-night.svg" alt="" width="34" height="34">chandralanka.com</a></footer></div>`; };
+const page = (c, size, left, title, body, right) => { main.innerHTML = `${top(c, size, left, title, right)}<div class="body">${body}<footer><a href="https://chandralanka.com/#gita-learner"><img class="on-day" src="icons/sun.svg" alt="" width="34" height="34"><img class="on-night" src="icons/sun-night.svg" alt="" width="34" height="34">chandralanka.com</a><a href="https://chandralanka.com/">${t('projects')}</a></footer></div>`; };
 const back = h => `<a href="#${h}">${t('back')}</a>`, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // A shower of petals, for a finished chapter, a reading milestone, a good quiz or a verse learnt.
@@ -126,8 +128,26 @@ function readView(i) {
   <button data-do="note" aria-expanded="${!!me.notes[id]}">${ic('note')}${t('note')}</button><button data-do="share">${ic('share')}${t('share')}</button><button data-do="image">${ic('image')}${t('image')}</button>${voice() ? `<button data-do="listen">${ic('listen')}${t('listen')}</button>` : ''}</div>
   <textarea class="note" aria-label="${t('note')}"${me.notes[id] ? '' : ' hidden'}>${esc(me.notes[id] ?? '')}</textarea>
   ${ALSO[id] ? `<p class="also-see">${t('seeAlso')} ${ALSO[id].map(x => `<a href="#${x}">${x}</a>`).join('')}</p>` : ''}
+  <div id="more"></div>
   ${after ? `<p><a rel="plan" class="more" href="#${after}">${t('planNext')}: ${after}</a></p>` : ''}
   <div class="turn">${prev ? `<a rel="prev" href="#${ref(prev)}">${ref(prev)}</a>` : '<span></span>'}<span>${v.n} / ${text.verses.filter(x => x.c === v.c).length}</span>${next ? `<a rel="next" href="#${ref(next)}">${ref(next)}</a>` : ''}</div>`);
+  fill(v.c, m => partsOf(m, v), () => me.at === id);
+}
+// Everything under the verse that opens on a tap. What a reader opens stays open on the next verse.
+async function fill(c, make, still) {
+  try { await needMore(c); } catch { return; } // offline and not kept yet
+  const box = $('#more'); if (box && still()) box.innerHTML = make(more[c]);
+}
+const part = (k, title, body, by, lang) => `<details data-part="${k}"${me.open?.[k] ?? k === me.lang ? ' open' : ''}><summary>${title}</summary><div${lang ? ` lang="${lang}" dir="ltr"` : ''}>${body}</div>${by ? `<p class="by" lang="en" dir="ltr">${by}</p>` : ''}</details>`;
+function partsOf(m, v) {
+  const at = list => list.find(([a, b]) => a <= v.n && v.n <= b), span = ([a, b]) => a < b ? `<p class="soft small">${v.c}.${a}–${b}</p>` : '', hi = at(m.hi), te = m.te[v.n - 1], n = at(m.notes), w = m.words[v.n - 1];
+  const all = {
+    hi: hi && part('hi', 'हिन्दी', `${span(hi)}<p>${esc(hi[2])}</p>`, 'Lakshman Narayan Garde, 1912. A retelling that explains as it goes, in the Hindi of its time.', 'hi'),
+    te: te && part('te', 'తెలుగు', `<p>${te.map(esc).join('<br>')}</p>`, 'Taduri Lakshminarasimha Raya, 1911. A translation in Telugu verse.', 'te'),
+    words: w && part('words', t('words'), `<dl>${w.map(([d, r, g]) => `<div><dt><span lang="sa">${esc(d)}</span> <i lang="sa-Latn">${esc(r)}</i></dt><dd>${esc(g)}</dd></div>`).join('')}</dl>`, 'Annie Besant and Bhagavan Das, 1905', 'en'),
+    notes: n && part('notes', t('commentary'), span(n) + n[2].map(([k, x]) => k === 'h' ? `<h3>${esc(x)}</h3>` : `<p>${esc(x)}</p>`).join(''), 'Shankara, translated by Alladi Mahadeva Sastri, 1901', 'en'),
+  };
+  return (me.lang === 'te' ? ['te', 'words', 'notes', 'hi'] : ['hi', 'te', 'words', 'notes']).map(k => all[k] || '').join('');
 }
 const versesOf = c => text.verses.filter(v => v.c === c), readIn = c => versesOf(c).filter(v => me.read[ref(v)]).length;
 function chaptersView() {
@@ -140,8 +160,10 @@ function chapterView(c) {
   const vs = versesOf(c), n = readIn(c), next = vs.find(v => !me.read[ref(v)]) ?? vs[0], [, , id, words] = WORLD[c];
   page(c, 'tall', `<a href="#chapters">${t('chapters')}</a>`, `<h1><span class="num">${c}</span> <span class="name" lang="${tag(me.script)}">${esc(name(c))}</span></h1><p lang="en" dir="ltr">${text.names[c - 1][1]}</p><p class="quote"><a href="#${id}" dir="ltr"><q lang="en">${words}</q> ${id}</a></p>`,
     `<a class="main-act" href="#${ref(next)}">${t(n && n < vs.length ? 'go' : 'start')}: ${ref(next)}</a><p class="soft count"><bdi dir="ltr">${n} / ${vs.length}</bdi></p><div class="bar" aria-hidden="true"><i style="--n:${n / vs.length * 100}%"></i></div><div class="nums">${vs.map(v => `<a href="#${ref(v)}"${me.read[ref(v)] ? ' class="in"' : ''}>${v.n}</a>`).join('')}</div>
+    <div id="more"></div>
     <ul class="list">${vs.map(v => rowOf(ref(v))).join('')}</ul>
     <div class="turn">${c > 1 ? `<a rel="prev" href="#chapter/${c - 1}">${c - 1}</a>` : '<span></span>'}${c < 18 ? `<a rel="next" href="#chapter/${c + 1}">${c + 1}</a>` : ''}</div>`);
+  fill(c, m => part('outline', t('outline'), `<ul>${m.outline.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, 'Section headings from Alladi Mahadeva Sastri’s edition, 1901', 'en'), () => here() === 'chapter/' + c);
 }
 const rowOf = (id, href = id, more = '') => { const i = index.get(id); return `<li><a class="row" href="#${href}"><b>${id}</b><span><i lang="${tag(me.script)}" dir="ltr">${esc(lines(i, me.script).find(l => l[0] !== '@').replace(/ (?=[।॥|]+$)/, '\u00a0'))}</i>${more ? `<small>${more}</small>` : ''}</span></a></li>`; };
 
@@ -314,6 +336,14 @@ function aboutView() {
   inner(t('about'), `<div class="prose" lang="en" dir="ltr">
   <p>The Sanskrit and English come from Annie Besant’s <i>Bhagavad-Gita</i>, 4th edition (1922), which is in the public domain in the United States. The transcription is by the volunteers of <a href="https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)">Wikisource</a>.</p>
   <p>We compared every verse with two other copies of the Sanskrit. Where both agreed against this edition we looked at the difference, and mostly followed them. Those verses are listed in the project’s notes.</p>
+  <h2>Under each verse</h2>
+  <p>These are older published books, free to use because of their age. They were read from scanned pages and corrected, but small mistakes may remain.</p>
+  <ul class="plain"><li><b>Word meanings:</b> Annie Besant and Bhagavan Das, 1905 (<a href="https://archive.org/details/bhagavadgitawith00londiala">scan</a>). Long words are explained part by part, in the order of the Sanskrit.</li>
+  <li><b>Commentary:</b> Shankara, translated by Alladi Mahadeva Sastri, 1901 (<a href="https://archive.org/details/bhagavadgitawith00maharich">scan</a>). It starts at 2.10, and a few later verses have none. It gives one school’s reading, Advaita, and other schools read some verses differently.</li>
+  <li><b>Hindi:</b> Lakshman Narayan Garde, 1912 (<a href="https://archive.org/details/in.ernet.dli.2015.404397">scan</a>). It explains as it retells, so it says more than the verse does. A Hindi reader has not checked our copy yet.</li>
+  <li><b>Telugu:</b> Taduri Lakshminarasimha Raya, 1911 (<a href="https://te.wikisource.org/wiki/%E0%B0%86%E0%B0%82%E0%B0%A7%E0%B1%8D%E0%B0%B0_%E0%B0%AD%E0%B0%97%E0%B0%B5%E0%B0%A6%E0%B1%8D%E0%B0%97%E0%B1%80%E0%B0%A4">Wikisource</a>). It is a poem in metre, so words can break across lines. A Telugu reader has not checked our copy yet.</li></ul>
+  <p>These books keep the wording of their time, including on caste and on women. We have not changed it.</p>
+  <h2>Numbers and scripts</h2>
   <p>This is the 701-verse numbering, in which chapter 13 opens with Arjuna’s question. Many editions leave that verse out, so their numbers in chapter 13 are one lower.</p>
   <p>The other scripts are the same Sanskrit written in different letters by a program. They are not translations, and native readers have not checked them yet.</p>
   <p>Each chapter’s picture is drawn from an image in its own verses, except the peacock feathers of chapter 12, which stand for Krishna. The words under each picture link to the verse.</p>
@@ -347,7 +377,7 @@ function settings() {
   sheet.innerHTML = `<div class="top"><span>${t('settings')}</span><button data-do="close">${t('close')}</button></div>
   ${pick('lang', t('language'), Object.entries(LANGS).map(([k, [n]]) => [k, n]))}${me.lang === 'en' ? '' : `<p class="soft small">${t('draft')}</p>`}
   ${pick('script', t('script'), all)}${pick('second', t('second'), [['', t('none')], ...all])}
-  ${pick('look', t('look'), [['auto', t('auto')], ['day', t('day')], ['night', t('night')]])}
+  ${pick('look', t('look'), [['night', t('night')], ['day', t('day')]])}
   <label>${t('size')}<input type="range" min="0.8" max="1.6" step="0.1" value="${me.size}" data-set="size"></label>
   <button class="line" data-do="backup">${t('backup')}</button><button class="line" data-do="restore">${t('restore')}</button>${matchMedia('(display-mode: standalone)').matches ? '' : `<button class="line" data-do="install">${t('install')}</button>`}<button class="line" data-do="tour">${t('tour')}</button><button class="line" data-do="gita">${t('gita')}</button><button class="line" data-do="about">${t('about')}</button><input type="file" accept="application/json,.json" hidden>`;
   if (!sheet.open) sheet.showModal();
@@ -357,6 +387,7 @@ async function set(k, v) {
   if (k === 'lang' && v !== 'en') { next.script = LANGS[v][1]; if (next.second === next.script) next.second = ''; }
   try { await needScript(next.script); await needScript(next.second); } catch { next.script = me.script; next.second = me.second; } // offline and not kept yet
   for (const x of ['lang', 'script', 'second', 'look', 'size']) me[x] = next[x];
+  if (k === 'look') document.cookie = `mode=${v === 'day' ? 'light' : 'dark'}; Max-Age=31536000; Path=/; SameSite=Lax${location.hostname.endsWith('chandralanka.com') ? '; Domain=chandralanka.com; Secure' : ''}`;
   keep(); dress(); route(); if (k !== 'size') settings();
 }
 function bringBack(d) { // a copy from this version, or an Export file from the earlier one
@@ -412,6 +443,7 @@ const DO = {
   nextQ: () => { quiz.at++; quizView(); scrollTo(0, 0); main.focus({ preventScroll: true }); },
   restore: () => sheet.querySelector('[type=file]').click(),
 };
+document.addEventListener('toggle', e => { const k = e.target.dataset?.part; if (k && e.target.isConnected && e.target.open !== (me.open?.[k] ?? k === me.lang)) { me.open = { ...me.open, [k]: e.target.open }; keep(); } }, true);
 document.addEventListener('click', e => {
   if (e.target === sheet) return sheet.close();
   if (e.target.closest('[rel=next], [rel=plan]')) markRead(me.at);
