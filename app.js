@@ -1,6 +1,7 @@
 import { LANGS, SCRIPTS } from './strings.js';
 import { ALSO, GITA, TOUR } from './about.js';
 import { WORLD, lotusOf, picture as thumb, scene } from './art.js';
+import { CARDS, explore, hush, playBeat } from './explore.js';
 
 const $ = s => document.querySelector(s), main = $('#main'), sheet = $('#sheet');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -30,6 +31,7 @@ const t = k => LANGS[me.lang][2][k] ?? LANGS.en[2][k];
 let text, index = new Map(), scripts = {};
 const getJSON = async p => { const r = await fetch(p); if (!r.ok) throw new Error(p); return r.json(); };
 const more = {}, needMore = async c => more[c] ??= await getJSON(`data/more-${c}.json`); // translations, word meanings and commentary, one file a chapter
+const kept = {}, get = async k => kept[k] ??= await getJSON(`data/${k}.json`); // words, deep, poem: for the Explore pages
 async function needScript(s) { if (s && s !== 'devanagari' && !scripts[s]) scripts[s] = await getJSON(`data/script-${s}.json`); }
 const lines = (i, s) => s === 'devanagari' ? text.verses[i].sa : scripts[s].verses[i];
 const name = (c, s = me.script) => s === 'devanagari' ? text.names[c - 1][0] : scripts[s].names[c - 1];
@@ -135,7 +137,7 @@ function readView(i) {
 }
 // Everything under the verse that opens on a tap. What a reader opens stays open on the next verse.
 async function fill(c, make, still) {
-  try { await needMore(c); } catch { return; } // offline and not kept yet
+  try { await Promise.all([needMore(c), get('deep'), needScript('roman')]); } catch { return; } // offline and not kept yet
   const box = $('#more'); if (box && still()) box.innerHTML = make(more[c]);
 }
 const part = (k, title, body, by, lang) => `<details data-part="${k}"${me.open?.[k] ?? k === me.lang ? ' open' : ''}><summary>${title}</summary><div${lang ? ` lang="${lang}" dir="ltr"` : ''}>${body}</div>${by ? `<p class="by" lang="en" dir="ltr">${by}</p>` : ''}</details>`;
@@ -144,10 +146,14 @@ function partsOf(m, v) {
   const all = {
     hi: hi && part('hi', 'हिन्दी', `${span(hi)}<p>${esc(hi[2])}</p>`, 'Lakshman Narayan Garde, 1912. A retelling that explains as it goes, in the Hindi of its time.', 'hi'),
     te: te && part('te', 'తెలుగు', `<p>${te.map(esc).join('<br>')}</p>`, 'Taduri Lakshminarasimha Raya, 1911. A translation in Telugu verse.', 'te'),
-    words: w && part('words', t('words'), `<dl>${w.map(([d, r, g]) => `<div><dt><span lang="sa">${esc(d)}</span> <i lang="sa-Latn">${esc(r)}</i></dt><dd>${esc(g)}</dd></div>`).join('')}</dl>`, 'Annie Besant and Bhagavan Das, 1905', 'en'),
+    ta: m.ta && part('ta', 'தமிழ்', m.ta[v.n - 1].map(x => x[0] === '@' ? `<p class="soft">${esc(x.slice(1))}</p>` : `<p>${esc(x)}</p>`).join(''), 'Subramania Bharati, before 1921. A translation in Tamil prose.', 'ta'),
+    rhythm: part('rhythm', t('rhythm'), EX.drum(scripts.roman.verses[index.get(ref(v))])),
+    ...Object.fromEntries(Object.entries(EX.parts(ref(v), kept.deep)).map(([k, x]) => [k, x && part(k, x[0], x[1], x[2], 'en')])),
+    words: w && part('words', t('words'), `<dl>${w.map(([d, r, g]) => `<div><dt><span lang="sa">${esc(d)}</span> <a href="#word/${encodeURIComponent(r)}"><i lang="sa-Latn">${esc(r)}</i></a></dt><dd>${esc(g)}</dd></div>`).join('')}</dl>`, 'Annie Besant and Bhagavan Das, 1905', 'en'),
     notes: n && part('notes', t('commentary'), span(n) + n[2].map(([k, x]) => k === 'h' ? `<h3>${esc(x)}</h3>` : `<p>${esc(x)}</p>`).join(''), 'Shankara, translated by Alladi Mahadeva Sastri, 1901', 'en'),
   };
-  return (me.lang === 'te' ? ['te', 'words', 'notes', 'hi'] : ['hi', 'te', 'words', 'notes']).map(k => all[k] || '').join('');
+  const mine = ['hi', 'te', 'ta'].filter(k => k === me.lang), rest = ['hi', 'te', 'ta'].filter(k => k !== me.lang);
+  return [...mine, 'words', 'rhythm', 'teachers', 'echo', 'notes', ...rest].map(k => all[k] || '').join('');
 }
 const versesOf = c => text.verses.filter(v => v.c === c), readIn = c => versesOf(c).filter(v => me.read[ref(v)]).length;
 function chaptersView() {
@@ -160,7 +166,7 @@ function chapterView(c) {
   const vs = versesOf(c), n = readIn(c), next = vs.find(v => !me.read[ref(v)]) ?? vs[0], [, , id, words] = WORLD[c];
   page(c, 'tall', `<a href="#chapters">${t('chapters')}</a>`, `<h1><span class="num">${c}</span> <span class="name" lang="${tag(me.script)}">${esc(name(c))}</span></h1><p lang="en" dir="ltr">${text.names[c - 1][1]}</p><p class="quote"><a href="#${id}" dir="ltr"><q lang="en">${words}</q> ${id}</a></p>`,
     `<a class="main-act" href="#${ref(next)}">${t(n && n < vs.length ? 'go' : 'start')}: ${ref(next)}</a><p class="soft count"><bdi dir="ltr">${n} / ${vs.length}</bdi></p><div class="bar" aria-hidden="true"><i style="--n:${n / vs.length * 100}%"></i></div><div class="nums">${vs.map(v => `<a href="#${ref(v)}"${me.read[ref(v)] ? ' class="in"' : ''}>${v.n}</a>`).join('')}</div>
-    <div id="more"></div>
+    <div id="more"></div><p><a class="more" href="#poem/${c}">${t('poem')}: ${t('chapter')} ${c}</a></p>
     <ul class="list">${vs.map(v => rowOf(ref(v))).join('')}</ul>
     <div class="turn">${c > 1 ? `<a rel="prev" href="#chapter/${c - 1}">${c - 1}</a>` : '<span></span>'}${c < 18 ? `<a rel="next" href="#chapter/${c + 1}">${c + 1}</a>` : ''}</div>`);
   fill(c, m => part('outline', t('outline'), `<ul>${m.outline.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, 'Section headings from Alladi Mahadeva Sastri’s edition, 1901', 'en'), () => here() === 'chapter/' + c);
@@ -231,6 +237,7 @@ function todayView() {
   <ul class="list">${[['days', say2('streak', rowNow())], ['saved', me.saved.length], ['history', me.seen.length], ...(due ? [['review', due]] : [])].map(([k, x]) => `<li><a class="row" href="#${k}"><span>${t(k)}</span><small>${x}</small></a></li>`).join('')}</ul></div></section>
   <h2 class="big">${t('plans')}</h2><ul class="gallery plans">${Object.entries(PLANS).map(([k, f], x) => { const p = f(), n = p.filter(x => me.read[x]).length; return `<li><a href="#plan/${k}"><img src="${thumb([5, 11, 3, 18][x])}" alt="" loading="lazy"><span><i>${t(k)}</i><small dir="ltr">${n} / ${p.length}</small></span><u style="--n:${n / p.length * 100}%"></u></a></li>`; }).join('')}</ul>
   <section class="quiz"><img src="${thumb(17)}" alt="" loading="lazy"><h2 class="big">${t('quiz')}</h2><p>${t('which')}</p><div>${[['en', 'English'], ...new Map([[me.script, SCRIPTS[me.script][0]], ['roman', SCRIPTS.roman[0]]])].map(([k, l]) => `<button data-quiz="${k}">${l}</button>`).join('')}</div></section>
+  <h2 class="big">${t('explore')}</h2><ul class="gallery plans explore">${CARDS.map(([k, c]) => `<li><a href="#${k}"><img src="${thumb(c)}" alt="" loading="lazy"><span><i>${t(k)}</i></span></a></li>`).join('')}</ul>
   <ul class="list">${['gita', 'about', 'keys'].map(k => `<li><a class="row" href="#${k}"><span>${t(k)}</span></a></li>`).join('')}</ul>`);
 }
 const inner = (title, body, c = cOf(me.at)) => page(c, 'mid', back('today'), `<h1>${title}</h1>`, body);
@@ -246,6 +253,7 @@ const PAGES = {
   gita: () => inner(t('gita'), `<div class="prose" lang="en" dir="ltr">${GITA}</div>`, 18),
   keys: () => inner(t('keys'), `<ul class="list">${[['← →', `${t('back')} / ${t('next')}`], ['/', t('search')], ['R', t('markRead')], ['B', t('save')], ['N', t('note')], ['L', t('listen')], ['A', t('size')], ['P', t('plans')], ['Q', t('quiz')], ['?', t('keys')]].map(([k, w]) => `<li class="row"><kbd>${k}</kbd><span>${w}</span></li>`).join('')}</ul>`),
 };
+const EX = explore({ t, esc, inner, page, back, rowOf, get, me, name, tag, verses: () => text.verses, roman: async () => { await needScript('roman'); return scripts.roman.verses; } });
 const listOf = (ids, when) => ids.length ? `<ul class="list">${ids.filter(k => index.has(k)).map(k => rowOf(k, k, when && new Intl.DateTimeFormat(me.lang, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(when[k]))).join('')}</ul>` : `<p class="soft">${t('empty')}</p>`;
 let stop = 0;
 function tour() {
@@ -341,7 +349,14 @@ function aboutView() {
   <ul class="plain"><li><b>Word meanings:</b> Annie Besant and Bhagavan Das, 1905 (<a href="https://archive.org/details/bhagavadgitawith00londiala">scan</a>). Long words are explained part by part, in the order of the Sanskrit.</li>
   <li><b>Commentary:</b> Shankara, translated by Alladi Mahadeva Sastri, 1901 (<a href="https://archive.org/details/bhagavadgitawith00maharich">scan</a>). It starts at 2.10, and a few later verses have none. It gives one school’s reading, Advaita, and other schools read some verses differently.</li>
   <li><b>Hindi:</b> Lakshman Narayan Garde, 1912 (<a href="https://archive.org/details/in.ernet.dli.2015.404397">scan</a>). It explains as it retells, so it says more than the verse does. A Hindi reader has not checked our copy yet.</li>
+  <li><b>Tamil:</b> Subramania Bharati, who died in 1921 (<a href="https://ta.wikisource.org/wiki/%E0%AE%AA%E0%AE%BE%E0%AE%B0%E0%AE%A4%E0%AE%BF%E0%AE%AF%E0%AE%BE%E0%AE%B0%E0%AE%BF%E0%AE%A9%E0%AF%8D_%E0%AE%AA%E0%AE%95%E0%AE%B5%E0%AE%A4%E0%AF%8D_%E0%AE%95%E0%AF%80%E0%AE%A4%E0%AF%88_%E0%AE%AE%E0%AF%8A%E0%AE%B4%E0%AE%BF%E0%AE%AA%E0%AF%86%E0%AE%AF%E0%AE%B0%E0%AF%8D%E0%AE%AA%E0%AF%8D%E0%AE%AA%E0%AF%81">Wikisource</a>). It matches the <a href="https://projectmadurai.org/pm_etexts/utf8/pmuni0529.html">Project Madurai</a> copy in every verse. A Tamil reader has not checked our copy yet.</li>
   <li><b>Telugu:</b> Taduri Lakshminarasimha Raya, 1911 (<a href="https://te.wikisource.org/wiki/%E0%B0%86%E0%B0%82%E0%B0%A7%E0%B1%8D%E0%B0%B0_%E0%B0%AD%E0%B0%97%E0%B0%B5%E0%B0%A6%E0%B1%8D%E0%B0%97%E0%B1%80%E0%B0%A4">Wikisource</a>). It is a poem in metre, so words can break across lines. A Telugu reader has not checked our copy yet.</li></ul>
+  <h2>Explore</h2>
+  <ul class="plain"><li><b>Three teachers:</b> Shankara as above; Ramanuja, translated by A. Govindacharya, 1898; Madhva’s school, from S. Subba Rau, 1906. The passages were checked against photos of the printed pages. They are short extracts, chosen by us.</li>
+  <li><b>Echoes:</b> George C. O. Haas matched the Gita with the Upanishads in 1922 (<a href="https://archive.org/details/jstor-593610">article</a>). The repeated lines were found by a program.</li>
+  <li><b>Rhythm:</b> worked out by a program from the Roman letters.</li>
+  <li><b>The poem:</b> Edwin Arnold, <i>The Song Celestial</i>, 1885 (<a href="https://www.gutenberg.org/ebooks/2388">Project Gutenberg</a>, compared with Wikisource).</li>
+  <li><b>Who is who, and how the Gita travelled:</b> written for this app. Each date in the history links to its source.</li></ul>
   <p>These books keep the wording of their time, including on caste and on women. We have not changed it.</p>
   <h2>Numbers and scripts</h2>
   <p>This is the 701-verse numbering, in which chapter 13 opens with Arjuna’s question. Many editions leave that verse out, so their numbers in chapter 13 are one lower.</p>
@@ -407,16 +422,25 @@ let last, fresh;
 function route() {
   if (!text) return;
   const h = here(), [a, b] = h.split('/'), changed = last !== h;
-  if (changed) { step = 0; shown.clear(); window.speechSynthesis?.cancel(); clearInterval(nudge); }
+  if (changed) { step = 0; shown.clear(); hush(); window.speechSynthesis?.cancel(); clearInterval(nudge); }
   last = h; let tab = 'read', title = 'Gita Learner';
+  if (Object.hasOwn(EX.PAGE, a)) { nav('today'); openPage(a, h.slice(a.length + 1), h, changed); return; }
   if (Object.hasOwn(PAGES, a)) { tab = 'today'; PAGES[a](); title = $('h1').textContent; }
   else if (a === 'today' || a === 'plan' || a === 'quiz') { tab = 'today'; a === 'plan' ? planView(b) : a === 'quiz' ? quizView() : todayView(); }
   else if (a === 'recite') { tab = 'recite'; reciteView(b); } else if (a === 'review') { tab = 'review'; reviewView(); }
   else if (a === 'search') { tab = 'search'; searchView(); } else if (a === 'chapters') chaptersView(); else if (a === 'chapter' && WORLD[+b]) chapterView(+b); else if (a === 'about') aboutView();
   else { const i = index.get(a) ?? index.get(a + '.1') ?? index.get(me.at) ?? 0; readView(i); title = `Gita ${ref(text.verses[i])}`; }
-  document.title = title; nav(tab);
-  if (changed) { main.classList.remove('fresh'); void main.offsetWidth; main.classList.add('fresh'); clearTimeout(fresh); fresh = setTimeout(() => main.classList.remove('fresh'), 1200); }
-  if (changed) { scrollTo(0, 0); if (document.activeElement !== document.body) main.focus({ preventScroll: true }); if (a === 'search') $('input[type=search]').focus(); }
+  document.title = title; nav(tab); if (changed) arrive(a);
+}
+// The Explore pages read their data first, so they arrive a moment later.
+async function openPage(a, b, h, changed) {
+  try { await EX.PAGE[a](b); } catch { if (here() === h) { inner(t(a === 'word' ? 'wordbook' : a), `<p class="lead">${t('offline')}</p>`); } }
+  if (here() !== h) return route();
+  document.title = $('h1')?.textContent ?? 'Gita Learner'; if (changed) arrive(a);
+}
+function arrive(a) {
+  main.classList.remove('fresh'); void main.offsetWidth; main.classList.add('fresh'); clearTimeout(fresh); fresh = setTimeout(() => main.classList.remove('fresh'), 1200);
+  scrollTo(0, 0); if (document.activeElement !== document.body) main.focus({ preventScroll: true }); if (a === 'search') $('input[type=search]').focus();
 }
 const current = () => here().startsWith('recite/') ? here().slice(7) : here() === 'review' ? main.dataset.id : me.at;
 
@@ -431,7 +455,7 @@ const DO = {
     const i = index.get(me.at), url = `${location.origin}${location.pathname}#${me.at}`, body = `${lines(i, me.script).map(l => l.replace('@', '')).join('\n')}\n\n${text.verses[i].en.map(l => l.replace('@', '')).join('\n')}\n(Gita ${me.at}, tr. Annie Besant)`;
     try { if (navigator.share) await navigator.share({ text: body, url }); else { await navigator.clipboard.writeText(`${body}\n${url}`); say(t('copied')); } } catch {}
   },
-  listen: () => listen(current()),
+  listen: () => listen(current()), beat: b => playBeat(b, { play: t('play'), stop: t('stop') }),
   hide: () => { step++; shown.clear(); reciteView(current()); ($('[data-do=hide]') ?? $('[data-grade]')).focus(); },
   all: () => { if (here() === 'review') { for (let k = 0; k < 60; k++) shown.add(k); reviewView(); } else { step = 0; shown.clear(); reciteView(current()); } },
   backup: () => saveAs(new Blob([JSON.stringify(me, null, 1)], { type: 'application/json' }), 'gita-learner.json'),
@@ -459,7 +483,8 @@ document.addEventListener('change', async e => {
   else if (e.target.dataset.set) set(e.target.dataset.set, e.target.value);
 });
 document.addEventListener('input', e => {
-  if (e.target.type === 'search') find(e.target.value);
+  if ('words' in e.target.dataset) EX.PAGE.wordbook.find(e.target.value);
+  else if (e.target.type === 'search') find(e.target.value);
   else if (e.target.classList.contains('note')) { const v = e.target.value.trim(); if (v) me.notes[me.at] = e.target.value; else delete me.notes[me.at]; keep(); }
 });
 document.addEventListener('keydown', e => {

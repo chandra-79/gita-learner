@@ -21,6 +21,7 @@ for (const s of Object.keys(SCRIPTS)) if (s !== 'devanagari') {
 for (let c = 1; c <= 18; c++) {
   const m = JSON.parse(read(`data/more-${c}.json`)), n = COUNTS[c - 1], bad = s => typeof s !== 'string' || !s.trim() || /undefined|[<>\u0001]/.test(s);
   if (m.te.length !== n || m.words.length !== n || !m.outline.length) fail(`more-${c}: verses are missing`);
+  if (m.ta.length !== n || m.ta.some(ls => !ls.length || ls.some(l => bad(l) || /[\u0900-\u097f]/.test(l)))) fail(`more-${c}: Tamil`);
   m.te.forEach((ls, i) => { if (ls.length !== 4 || ls.some(l => bad(l) || /[\u0900-\u0963A-Za-z]/.test(l))) fail(`${c}.${i + 1}: Telugu`); });
   m.words.forEach((ws, i) => { if (ws.length < 3 || ws.some(([d, r, g]) => /[^\u0900-\u097f]/.test(d) || bad(r) || bad(g) || /[^A-Za-z ,'"()-]/.test(g))) fail(`${c}.${i + 1}: word meanings`); });
   let at = 0; for (const [a, b, t] of m.hi) { if (a <= at || b < a || b > n || bad(t) || /[A-Za-z]/.test(t)) fail(`${c}.${a}: Hindi`); at = b; }
@@ -28,6 +29,19 @@ for (let c = 1; c <= 18; c++) {
 }
 const { ALSO, GITA } = await import('../about.js'), ids = new Set(verses.map(v => `${v.c}.${v.n}`));
 for (const x of [...Object.entries(ALSO).flat(2), ...[...GITA.matchAll(/href="#([\d.]+)"/g)].map(m => m[1])]) if (!ids.has(x)) fail(`about.js points to a missing verse: ${x}`);
+// The Explore pages: every verse they point to is there, and Shankara's words are the ones in the commentary.
+const deep = JSON.parse(read('data/deep.json')), words = JSON.parse(read('data/words.json')), poem = JSON.parse(read('data/poem.json')), real = (list, who) => list.forEach(x => { if (!ids.has(x)) fail(`${who} points to a missing verse: ${x}`); });
+real([...Object.keys(deep.teachers), ...Object.keys(deep.upanishads), ...Object.keys(deep.echoes), ...Object.values(deep.echoes).flat().flatMap(x => x[1]), ...Object.values(deep.names).flat().flatMap(x => x[3]), ...Object.values(deep.people).flat().flatMap(x => /^\d/.test(x[2]) ? x[2].split(' ') : [x]), ...Object.values(words).flatMap(x => x[2])], 'Explore');
+for (const [id, [, said]] of Object.entries(deep.teachers)) {
+  const [c, n] = id.split('.'), notes = JSON.parse(read(`data/more-${c}.json`)).notes.find(([a, b]) => a <= n && n <= b)[2].map(x => x[1]).join(' ').replace(/[^a-z]/gi, '').toLowerCase();
+  for (const q of said.shankara.flatMap(x => x.split('…'))) if (!notes.includes(q.replace(/[^a-z]/gi, '').toLowerCase())) fail(`${id}: Shankara's words are not in the commentary: ${q}`);
+  if (Object.values(said).some(x => !x?.length || x.some(q => !q.trim()))) fail(`${id}: a teacher is missing`);
+}
+if (Object.values(deep.names).flat().some(x => !x[3].length)) fail('a name has no verses');
+if (deep.history.some(x => x.length !== 5 || !x[4].startsWith('https://'))) fail('history: a source is missing');
+if (poem.length !== 18 || poem.some(ls => ls.length < 40 || ls.some(l => !l.trim() || /[<>\d]/.test(l)))) fail('the poem is incomplete');
+const { beat, isLong } = await import('../explore.js'), roman = JSON.parse(read('data/script-roman.json')).verses;
+roman.forEach((ls, i) => { const q = ls.filter(l => l[0] !== '@').flatMap(beat), n = isLong(ls) ? 11 : 8; if (q.some(x => x.length < n || x.length > n + 1)) fail(`${verses[i].c}.${verses[i].n}: the rhythm does not fit`); });
 const { WORLD, scene } = await import('../art.js');
 for (let c = 1; c <= 18; c++) { const [, , id, words] = WORLD[c], v = verses.find(v => `${v.c}.${v.n}` === id); if (v?.c !== c || !v.en.join(' ').includes(words)) fail(`art.js: the words for chapter ${c} are not in ${id}`); if (/NaN|undefined/.test(scene(c))) fail(`art.js: broken picture for chapter ${c}`); }
 const want = Object.keys(LANGS.en[2]).length;

@@ -20,7 +20,7 @@ export const GITA = `
   <p><a class="main-act" href="#1.1">Begin with 1.1</a></p>`;
 export const TOUR = [
   ['Welcome', 'All 701 verses of the Gita, one at a time, with English by Annie Besant. This short tour takes less than a minute.'],
-  ['Today', 'A verse of the day, your reading plans, a quiz, and a record of what you have read.'],
+  ['Today', 'A verse of the day, your reading plans, a quiz, and a record of what you have read. Further down, Explore has the words, the rhythm, the people and the story of the Gita.'],
   ['Read', 'Tap the chapter and verse at the top to see every chapter. Swipe or use the arrow keys to move on. Save a verse, write a note, or make a picture to share.'],
   ['Recite and Review', '“Learn this verse” covers a few more words at each step. Verses you have learnt come back on later days, so they stay with you.'],
   ['Search', 'Look for an English word, a Sanskrit word in Roman letters or in your script, or a number such as 2.47.'],

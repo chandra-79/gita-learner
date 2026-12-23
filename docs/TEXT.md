@@ -53,7 +53,7 @@ Besant's readings differ from the common ones here, and were kept: 2.9 परन
 
 ## Under each verse: older published texts
 
-All four are in `tools/more/`, and `npm run build` packs them into `data/more-1.json` to `more-18.json`. They are free to use because of their age: every one was published before 1931, so it is in the public domain in the United States.
+All five are in `tools/more/`, and `npm run build` packs them into `data/more-1.json` to `more-18.json`. They are free to use because of their age: every one was published before 1931, so it is in the public domain in the United States.
 
 | Text | Book | Scan |
 |---|---|---|
@@ -61,6 +61,9 @@ All four are in `tools/more/`, and `npm run build` packs them into `data/more-1.
 | Commentary and chapter outlines | Shankara, translated by Alladi Mahadeva Sastri, 1901 | archive.org `bhagavadgitawith00maharich`, with the 1918 edition `ksu.r3383.bhagavadgitathir0000amah` for comparison |
 | Hindi | Lakshman Narayan Garde, *Saral Gita*, 1912 | archive.org `in.ernet.dli.2015.404397`, with the 1923 edition `in.ernet.dli.2015.540270` for comparison |
 | Telugu | Taduri Lakshminarasimha Raya, *Andhra Bhagavad Gita*, 1911 | [Telugu Wikisource](https://te.wikisource.org/wiki/ఆంధ్ర_భగవద్గీత) |
+| Tamil | Subramania Bharati (died 1921), prose | [Tamil Wikisource](https://ta.wikisource.org/wiki/பாரதியாரின்_பகவத்_கீதை_மொழிபெயர்ப்பு), the same in all 701 verses as [Project Madurai](https://projectmadurai.org/pm_etexts/utf8/pmuni0529.html) |
+
+We did not find the year Bharati's translation was first printed, so the app says "before 1921". The two copies may come from one source. The chapter introductions printed with it are left out, because it is not certain who wrote them.
 
 In other countries it depends on when the author died: Besant 1933, Das 1958, Sastri 1926, Garde 1960. We did not find when Raya died. Reprints of the commentary by Samata Books and the Chinmaya Mission's Telugu translation are not used.
 
@@ -71,4 +74,25 @@ In other countries it depends on when the author died: Besant 1933, Das 1958, Sa
 - **Hindi.** Broken letters and missing dots were restored from the page. Footnotes and the explanatory paragraphs between verses were left out. Garde does not number Arjuna's question at 13.1, so his chapter 13 numbers are one lower and 13.1 has no Hindi.
 - **Telugu.** Four lines a verse, as printed, with the old spelling and the half-nasal sign kept.
 
-No reader of Hindi or Telugu has checked these copies yet.
+- **Tamil.** Copied as it is, with the bracketed notes inside the verses.
+
+Corrected in 3.2.0: word meanings at 2.10 and 18.33 (words left joined, so later meanings sat beside the wrong word), 6.15, 7.21, 13.27 and 15.11 (where the book prints "thus" for a word it gives as "this" in the same verse). Commentary: the lost opening at 13.3 was put back from the book. Openings that began in the middle of a sentence were repaired at 5.16, 6.8, 6.14, 11.23, 15.10, 16.24, 17.8, 17.17 and 18.66, and about 16 scanning slips elsewhere.
+
+No reader of Hindi, Telugu or Tamil has checked these copies yet.
+
+## Explore
+
+`tools/deep.mjs` holds what was put together by hand. `npm run build` makes `data/deep.json`, `data/words.json` and `data/poem.json`.
+
+| Part | Source |
+|---|---|
+| Three teachers on 2.12, 13.3, 15.7, 18.66 | Shankara as above. Ramanuja: A. Govindacharya, *Sri Bhagavad Gita with Sri Ramanujacharya's Visishtadvaita Commentary*, 1898, pp. 34, 400-402, 470-471, 563-565. Madhva's school: S. Subba Rau, 1906, pp. 13-14, 245, 275, 313-314; its preface says it follows Madhva through Raghavendra and is not a direct translation. Read on photos of the pages. |
+| Upanishad matches | George C. O. Haas, *Recurrent and Parallel Passages*, 1922, [archive.org](https://archive.org/details/jstor-593610). English by Max Müller, *Sacred Books of the East* 1 and 15. |
+| Repeated lines | Found by comparing quarters of the Sanskrit in this app. |
+| Rhythm | Worked out from the Roman letters. 646 verses in quarters of 8 syllables and 55 in quarters of 11. 2.6, 2.29, 8.10, 11.1 and 15.3 have a quarter with one syllable more. |
+| Words | The word list of Besant and Das, 1905. |
+| Names | Verses from the same word list. Gudakesha, Hrishikesha, Keshava, Janardana, Govinda, Madhava and Achyuta were compared with Monier-Williams. The others are plain compounds or family names. |
+| Poem | Edwin Arnold, *The Song Celestial*, 1885: Wikisource compared with [Project Gutenberg](https://www.gutenberg.org/ebooks/2388), 20 or so slips corrected. |
+| Who is who, history | Written for this app. History entries link to their sources. |
+
+Looked at and left out: Gandhi's Gujarati (the copy online is a later, edited edition with many typing faults), the Marathi Jnaneshwari (chapter 7 is missing from the copy online), Tilak's Marathi (scans only), and Bhattadeva's Assamese (no verse numbers). Emerson's "magnificent day" quotation is not used, because we could not find it in the printed journals.
