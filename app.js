@@ -75,7 +75,7 @@ function top(c, size, left, title, right = '') {
 }
 const mail = (subject, body) => `mailto:info@ajnacs.com?subject=${encodeURIComponent(subject)}&amp;body=${encodeURIComponent(body)}`;
 const page = (c, size, left, title, body, right) => { main.innerHTML = `${top(c, size, left, title, right)}<div class="body">${body}<footer><a href="https://chandralanka.com/#gita-learner"><img class="on-day" src="icons/sun.svg" alt="" width="34" height="34"><img class="on-night" src="icons/sun-night.svg" alt="" width="34" height="34">chandralanka.com</a><a href="https://chandralanka.com/">${t('projects')}</a>
-  <p><a href="${mail('Feedback on Gita Learner', 'What happened, or what is missing:\n')}">${t('feedback')}</a><a href="${mail('Thank you for Gita Learner', 'How it helped:\n')}">${t('thanks')}</a><button data-do="sharePage">${t('sharePage')}</button></p><small lang="en" dir="ltr">© 2026 Chandra Lanka. Work by others belongs to them, under its own licence.</small></footer></div>`; };
+  <p><a href="${mail('Feedback on Gita Learner', 'What happened, or what is missing:\n')}">${t('feedback')}</a><a href="${mail('Thank you for Gita Learner', 'How it helped:\n')}">${t('thanks')}</a><button data-do="sharePage">${t('sharePage')}</button></p><small lang="en" dir="ltr">© 2026 Ajna Consulting Services. Work by others belongs to them, under its own licence.</small></footer></div>`; };
 const back = h => `<a href="#${h}">${t('back')}</a>`, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // A shower of petals, for a finished chapter, a reading milestone, a good quiz or a verse learnt.
