@@ -189,3 +189,4 @@ dialog input[type=range] { width: 100%; accent-color: var(--mark); min-height: 4
   #art .flag { transform-origin: 0 -214px; animation: flag 2.6s ease-in-out infinite alternate; } @keyframes flag { from { transform: skewY(-5deg) scaleX(1); } to { transform: skewY(6deg) scaleX(.92); } }
 }
 @media (forced-colors: active) { .w.off { background: CanvasText; } #art { display: none; } .head { color: CanvasText; } }
+footer p { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0 22px; margin: 6px 0 0; border-top: 1px solid var(--line); padding-top: 6px; font-size: 14px; } footer p :is(a, button) { min-height: 44px; padding: 0; color: var(--soft); font-size: 14px; text-decoration: none; } footer p :is(a, button):hover { color: var(--mark); text-decoration: underline; } footer small { color: var(--soft); font-size: 13px; }
