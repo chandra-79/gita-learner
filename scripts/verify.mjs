@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { LANGS, SCRIPTS } from '../strings.js';
 const root = new URL('../', import.meta.url).pathname, read = f => readFileSync(root + f, 'utf8'), fail = m => { console.error('FAIL ' + m); process.exitCode = 1; };
+const release = JSON.parse(read('package.json')).version; if (!read('sw.js').includes(`'gita-${release}'`) || !read('app.js').includes(`RELEASE = '${release}'`)) fail('sw.js, app.js and package.json name different versions');
 const COUNTS = [47, 72, 43, 42, 29, 47, 30, 28, 34, 42, 55, 20, 35, 27, 20, 24, 28, 78];
 const { names, verses } = JSON.parse(read('data/text.json'));
 if (names.length !== 18) fail('18 chapter names expected');

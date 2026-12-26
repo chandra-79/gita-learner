@@ -24,7 +24,7 @@ const dayOf = d => Math.floor((d - d.getTimezoneOffset() * 6e4) / DAY);
 me.best ??= Math.max(load('gita_streak', {}).best || 0, me.row.n);
 me.days ??= Object.fromEntries(Object.keys(load('gita_reading_days', {})).map(k => new Date(k)).filter(d => d > 0).map(d => [dayOf(d), 1]));
 me.seen ??= [].concat(load('gita_history', [])).filter(h => h?.key).map(h => [h.key.replace('_', '.'), h.ts]);
-me.look = document.documentElement.dataset.look; // look.js has worked it out
+me.look = document.documentElement.dataset.pick; // look.js has worked it out
 const keep = () => { try { localStorage.setItem('gita', JSON.stringify(me)); } catch {} };
 const t = k => LANGS[me.lang][2][k] ?? LANGS.en[2][k];
 
@@ -40,10 +40,11 @@ const show = ls => ls.map(l => l[0] === '@' ? `<p class="who">${esc(l.slice(1))}
 let quiet; const say = (m, ms = 3000) => { $('#say').textContent = m; clearTimeout(quiet); quiet = setTimeout(() => $('#say').textContent = '', ms); };
 const dueNow = () => Object.entries(me.learn).filter(([, l]) => l.due <= today()).sort((a, b) => a[1].due - b[1].due).map(([k]) => k);
 
+const dark = matchMedia('(prefers-color-scheme: dark)'); dark.addEventListener('change', () => dress());
 function dress() {
   const root = document.documentElement;
   root.lang = me.lang; root.dir = me.lang === 'ur' ? 'rtl' : 'ltr'; root.style.setProperty('--size', me.size);
-  root.dataset.look = me.look;
+  root.dataset.look = me.look === 'auto' ? (dark.matches ? 'night' : 'day') : me.look; root.classList.toggle('still', !!me.still);
 }
 function nav(here) {
   const due = dueNow().length;
@@ -76,7 +77,7 @@ function top(c, size, left, title, right = '') {
 const mail = (subject, body) => `mailto:info@ajnacs.com?subject=${encodeURIComponent(subject)}&amp;body=${encodeURIComponent(body)}`;
 const page = (c, size, left, title, body, right) => { main.innerHTML = `${top(c, size, left, title, right)}<div class="body">${body}<footer><a href="https://chandralanka.com/#gita-learner"><img class="on-day" src="icons/sun.svg" alt="" width="34" height="34"><img class="on-night" src="icons/sun-night.svg" alt="" width="34" height="34">chandralanka.com</a><a href="https://chandralanka.com/">${t('projects')}</a>
   <p><a href="${mail('Feedback on Gita Learner', 'What happened, or what is missing:\n')}">${t('feedback')}</a><a href="${mail('Thank you for Gita Learner', 'How it helped:\n')}">${t('thanks')}</a><button data-do="sharePage">${t('sharePage')}</button></p><small lang="en" dir="ltr">© 2026 Ajna Consulting Services. Work by others belongs to them, under its own licence.</small></footer></div>`; };
-const back = h => `<a href="#${h}">${t('back')}</a>`, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const back = h => `<a href="#${h}">${t('back')}</a>`, calm = () => me.still || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // A shower of petals, for a finished chapter, a reading milestone, a good quiz or a verse learnt.
 function petals(k = 46) {
@@ -260,9 +261,9 @@ const listOf = (ids, when) => ids.length ? `<ul class="list">${ids.filter(k => i
 let stop = 0;
 function tour() {
   const [h, p] = TOUR[stop], end = stop === TOUR.length - 1;
-  sheet.innerHTML = `<div class="top"><span dir="ltr">${stop + 1} / ${TOUR.length}</span><button data-do="close">${t('close')}</button></div><div lang="en" dir="ltr"><img src="${thumb([6, 5, 1, 12, 7, 9][stop])}" alt=""><h1>${h}</h1><p>${p}</p></div>
-  <div class="turn">${stop ? `<button data-do="tourBack">${t('back')}</button>` : '<span></span>'}<button class="main-act" data-do="${end ? 'close' : 'tourNext'}">${t(end ? 'start' : 'next')}</button></div>`;
-  if (!sheet.open) sheet.showModal(); $('dialog .main-act').focus();
+  openSheet(`<div class="top"><span dir="ltr">${stop + 1} / ${TOUR.length}</span><button data-do="close">${t('close')}</button></div><div lang="en" dir="ltr"><img src="${thumb([6, 5, 1, 12, 7, 9][stop])}" alt=""><h1>${h}</h1><p>${p}</p></div>
+  <div class="turn">${stop ? `<button data-do="tourBack">${t('back')}</button>` : '<span></span>'}<button class="main-act" data-do="${end ? 'close' : 'tourNext'}">${t(end ? 'start' : 'next')}</button></div>`);
+  $('dialog .main-act').focus();
 }
 function planView(k) {
   if (!PLANS[k]) return todayView();
@@ -380,7 +381,7 @@ function listen(id) {
   if (speechSynthesis.speaking) return speechSynthesis.cancel();
   const v = voice(), i = index.get(id); if (!v) return;
   const words = lines(i, deva() ? 'devanagari' : 'roman').join(' , ').replace(/[@।॥|]/g, ' ').replace(/[ऽ'’]/g, ''), u = new SpeechSynthesisUtterance(words);
-  u.voice = v; u.lang = v.lang; u.rate = .7; u.onend = u.onerror = () => clearInterval(nudge);
+  u.voice = v; u.lang = v.lang; u.rate = me.rate ?? .7; u.onend = u.onerror = () => clearInterval(nudge);
   speechSynthesis.speak(u); say(t('device'));
   nudge = setInterval(() => { speechSynthesis.pause(); speechSynthesis.resume(); }, 1e4); // Chrome falls silent after about 15 seconds otherwise
 }
@@ -388,26 +389,63 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
+const RELEASE = '3.2.3', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+// Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
+function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
+sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });
+function sample() {
+  const i = index.get(me.at) ?? 0, first = ls => esc(ls.find(l => l[0] !== '@').replace(/ (?=[।॥|]+$)/, '\u00a0')), also = me.second && me.second !== me.script;
+  return `<div class="sa" lang="${tag(me.script)}" dir="ltr"><p>${first(lines(i, me.script))}</p></div>${also ? `<div class="also" lang="${tag(me.second)}" dir="ltr"><p>${first(lines(i, me.second))}</p></div>` : ''}<div class="en" lang="en" dir="ltr"><p>${first(text.verses[i].en)}</p></div>`;
+}
+const percent = () => `${Math.round(me.size * 100)}%`;
 function settings() {
-  const pick = (k, label, opts) => `<label>${label}<select data-set="${k}">${opts.map(([v, n]) => `<option value="${v}"${String(me[k]) === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
-  const all = Object.entries(SCRIPTS).map(([k, [n]]) => [k, n]);
-  sheet.innerHTML = `<div class="top"><span>${t('settings')}</span><button data-do="close">${t('close')}</button></div>
-  ${pick('lang', t('language'), Object.entries(LANGS).map(([k, [n]]) => [k, n]))}${me.lang === 'en' ? '' : `<p class="soft small">${t('draft')}</p>`}
-  ${pick('script', t('script'), all)}${pick('second', t('second'), [['', t('none')], ...all])}
-  ${pick('look', t('look'), [['night', t('night')], ['day', t('day')]])}
-  <label>${t('size')}<input type="range" min="0.8" max="1.6" step="0.1" value="${me.size}" data-set="size"></label>
-  <button class="line" data-do="backup">${t('backup')}</button><button class="line" data-do="restore">${t('restore')}</button>${matchMedia('(display-mode: standalone)').matches ? '' : `<button class="line" data-do="install">${t('install')}</button>`}<button class="line" data-do="tour">${t('tour')}</button><button class="line" data-do="gita">${t('gita')}</button><button class="line" data-do="about">${t('about')}</button><input type="file" accept="application/json,.json" hidden>`;
-  if (!sheet.open) sheet.showModal();
+  const pick = (k, label, opts) => `<label>${label}<select data-set="${k}">${opts.map(([v, n, l]) => `<option value="${v}"${l ? ` lang="${l}"` : ''}${String(me[k]) === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
+  const choice = (k, label, now, opts) => `<fieldset><legend>${label}</legend><div class="seg">${opts.map(([v, n]) => `<label><input type="radio" name="${k}" data-set="${k}" value="${v}"${now === v ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div></fieldset>`;
+  const line = (k, label = t(k), more = '') => `<button class="line" data-do="${k}"${more}>${label}</button>`, group = (label, body) => `<section class="set"><h3>${label}</h3>${body}</section>`;
+  const all = Object.entries(SCRIPTS).map(([k, [n, l]]) => [k, n, l]), least = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const count = [say2('read701', Object.keys(me.read).length), `${t('saved')}: ${me.saved.length}`, `${t('review')}: ${Object.keys(me.learn).length}`, `${t('note')}: ${Object.keys(me.notes).length}`];
+  openSheet(`<div class="top"><h2 id="setTitle">${t('settings')}</h2><button data-do="close">${t('close')}</button></div><div class="sets"><div>
+  ${group(t('reading'), `${pick('lang', t('language'), Object.entries(LANGS).map(([k, [n]]) => [k, n, k]))}${me.lang === 'en' ? '' : `<p class="soft small">${t('draft')}</p>`}
+  ${pick('script', t('script'), all)}${pick('second', t('second'), [['', t('none')], ...all.filter(([k]) => k !== me.script)])}
+  <label class="size"><span>${t('size')}<output>${percent()}</output></span><span class="slide" dir="ltr"><b aria-hidden="true">A</b><input type="range" min="0.8" max="1.6" step="0.1" value="${me.size}" data-set="size" aria-valuetext="${percent()}"><b aria-hidden="true">A</b></span></label>
+  <div class="sample">${sample()}</div>`)}</div><div>
+  ${group(t('look'), `${choice('look', '', me.look, [['auto', t('auto')], ['day', t('day')], ['night', t('night')]]).replace('<legend></legend>', `<legend class="skip">${t('look')}</legend>`)}
+  <label class="switch"><span>${t('moving')}</span><input type="checkbox" role="switch" data-set="moving"${least || me.still ? '' : ' checked'}${least ? ' disabled' : ''}></label>`)}
+  ${voice() ? group(t('listen'), `${choice('rate', t('voiceSpeed'), String(me.rate ?? .7), RATES.map(r => [String(r), `<bdi>${r}×</bdi>`]))}<button class="soft-act" data-do="tryVoice">${ic('listen')}${t('listen')}</button>`) : ''}
+  ${group(t('myData'), `<p class="small">${count.shift()}<br>${count.join(' · ')}</p>${line('backup')}${line('restore')}${line('erase')}<input type="file" accept="application/json,.json" hidden>`)}
+  ${group(t('app'), `${matchMedia('(display-mode: standalone)').matches ? '' : line('install')}${line('tour')}${matchMedia('(pointer: fine)').matches ? line('keys') : ''}${line('gita')}${line('about')}<p class="small soft" lang="en" dir="ltr">Gita Learner ${RELEASE}</p>`)}</div></div>`, 'wide');
+  sheet.setAttribute('aria-labelledby', 'setTitle');
 }
 async function set(k, v) {
-  const next = { ...me, [k]: k === 'size' ? +v : v };
-  if (k === 'lang' && v !== 'en') { next.script = LANGS[v][1]; if (next.second === next.script) next.second = ''; }
-  try { await needScript(next.script); await needScript(next.second); } catch { next.script = me.script; next.second = me.second; } // offline and not kept yet
-  for (const x of ['lang', 'script', 'second', 'look', 'size']) me[x] = next[x];
-  if (k === 'look') document.cookie = `mode=${v === 'day' ? 'light' : 'dark'}; Max-Age=31536000; Path=/; SameSite=Lax${location.hostname.endsWith('chandralanka.com') ? '; Domain=chandralanka.com; Secure' : ''}`;
-  keep(); dress(); route(); if (k !== 'size') settings();
+  if (k === 'moving') { me.still = !v; keep(); dress(); return; }
+  if (k === 'rate') { me.rate = RATES.includes(+v) ? +v : .7; keep(); if (window.speechSynthesis?.speaking) { speechSynthesis.cancel(); clearInterval(nudge); } return; }
+  if (k === 'size') { me.size = +v; keep(); dress(); const o = sheet.querySelector('.size output'); if (o) { o.textContent = percent(); sheet.querySelector('[data-set=size]').setAttribute('aria-valuetext', percent()); } return; }
+  if (k === 'look') { me.look = v; keep(); dress(); share(v); return; }
+  const next = { ...me, [k]: v }; let missing;
+  if (k === 'lang' && me.script === usual(me.lang)) next.script = usual(v); // a script the reader chose stays
+  if (next.second === next.script) next.second = '';
+  for (const x of ['script', 'second']) try { await needScript(next[x]); } catch { next[x] = me[x]; missing = 1; } // offline and not kept yet
+  if (next.second === next.script) next.second = '';
+  for (const x of ['lang', 'script', 'second']) me[x] = next[x];
+  keep(); dress(); route();
+  if (sheet.open) { const y = sheet.scrollTop; settings(); sheet.scrollTop = y; sheet.querySelector(`[data-set=${k}]`)?.focus({ preventScroll: true }); }
+  if (missing) say(t('needNet'), 6000);
+}
+// Day or night is shared with the other chandralanka.com pages. "Automatic" follows this device, so it leaves nothing behind for them.
+const share = v => { document.cookie = `mode=${v === 'day' ? 'light' : 'dark'}; Max-Age=${v === 'auto' ? 0 : 31536000}; Path=/; SameSite=Lax${location.hostname.endsWith('chandralanka.com') ? '; Domain=chandralanka.com; Secure' : ''}`; };
+function eraseAsk() {
+  openSheet(`<div class="top"><h2 id="setTitle">${t('erase')}</h2><button data-do="settings">${t('back')}</button></div><p>${t('eraseAsk')}</p><button class="line" data-do="backup">${t('backup')}</button><button class="line danger" data-do="eraseNow">${t('erase')}</button>`);
+  sheet.querySelector('[data-do=settings]').focus();
+}
+function eraseNow() {
+  for (const k of ['read', 'saved', 'notes', 'learn', 'days', 'seen', 'row', 'best', 'plan', 'open']) delete me[k];
+  Object.assign(me, { at: '1.1', read: {}, saved: [], notes: {}, learn: {}, days: {}, seen: [], row: { n: 0, last: 0 }, best: 0 });
+  clearTimeout(reading); unread.clear(); step = 0; shown.clear();
+  try { ['bookmarks', 'notes', 'progress', 'streak', 'reading_days', 'history'].forEach(k => localStorage.removeItem('gita_' + k)); } catch {} // from the earlier version
+  keep(); location.hash = 'today'; route(); settings(); sheet.querySelector('[data-do=erase]').focus(); say(t('erased'));
 }
 function bringBack(d) { // a copy from this version, or an Export file from the earlier one
+  if (!d || typeof d !== 'object' || !['saved', 'bookmarks', 'notes', 'learn', 'read', 'progress'].some(k => d[k] && typeof d[k] === 'object')) throw new Error('not a copy');
   const good = k => index.has(k), was = k => String(k).replace('_', '.');
   me.saved = [...new Set([...me.saved, ...(d.saved ?? d.bookmarks ?? []).map(was).filter(good)])];
   for (const [k, n] of Object.entries(d.notes ?? {})) if (good(was(k)) && typeof n === 'string' && !me.notes[was(k)]) me.notes[was(k)] = n;
@@ -447,7 +485,7 @@ function arrive(a) {
 const current = () => here().startsWith('recite/') ? here().slice(7) : here() === 'review' ? main.dataset.id : me.at;
 
 const DO = {
-  settings, close: () => sheet.close(), about: () => { sheet.close(); location.hash = 'about'; }, gita: () => { sheet.close(); location.hash = 'gita'; },
+  settings, erase: eraseAsk, eraseNow, tryVoice: () => listen(me.at), keys: () => { sheet.close(); location.hash = 'keys'; }, close: () => sheet.close(), about: () => { sheet.close(); location.hash = 'about'; }, gita: () => { sheet.close(); location.hash = 'gita'; },
   tour: () => { stop = 0; tour(); }, tourNext: () => { stop++; tour(); }, tourBack: () => { stop--; tour(); },
   install: async () => { sheet.close(); if (!installer) { say(t('installHow'), 7000); return; } const e = installer; installer = null; await e.prompt(); },
   read: () => { const k = me.at; if (me.read[k]) { delete me.read[k]; unread.add(k); keep(); } else markRead(k, true); route(); $('[data-do=read]').focus(); },
@@ -486,10 +524,11 @@ document.addEventListener('click', e => {
   else if (b.dataset.grade) grade(current(), +b.dataset.grade);
 });
 document.addEventListener('change', async e => {
-  if (e.target.type === 'file') { try { bringBack(JSON.parse(await e.target.files[0].text())); sheet.close(); route(); say(t('restored')); } catch { say(t('nothing')); } }
-  else if (e.target.dataset.set) set(e.target.dataset.set, e.target.value);
+  if (e.target.type === 'file') { try { bringBack(JSON.parse(await e.target.files[0].text())); sheet.close(); route(); say(t('restored')); } catch { say(t('badFile'), 6000); } e.target.value = ''; }
+  else if (e.target.dataset.set) set(e.target.dataset.set, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
 });
 document.addEventListener('input', e => {
+  if (e.target.dataset.set === 'size') return set('size', e.target.value);
   if ('words' in e.target.dataset) EX.PAGE.wordbook.find(e.target.value);
   else if (e.target.type === 'search') find(e.target.value);
   else if (e.target.classList.contains('note')) { const v = e.target.value.trim(); if (v) me.notes[me.at] = e.target.value; else delete me.notes[me.at]; keep(); }
@@ -509,7 +548,7 @@ main.addEventListener('touchstart', e => { [x0, y0] = [e.touches[0].clientX, e.t
 main.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; if (Math.abs(dx) > 70 && Math.abs(dy) < 40 && !getSelection().toString()) $(dx < 0 ? '[rel=next]' : '[rel=prev]')?.click(); }, { passive: true });
 addEventListener('hashchange', route);
 addEventListener('offline', () => say(t('offline'), 6000));
-window.speechSynthesis?.addEventListener?.('voiceschanged', () => { if (text && !$('[data-do=listen]') && !sheet.open && document.activeElement === document.body) route(); });
+window.speechSynthesis?.addEventListener?.('voiceschanged', () => { if (sheet.classList.contains('wide') && voice() && !sheet.querySelector('[data-set=rate]')) { const y = sheet.scrollTop, on = document.activeElement?.dataset; settings(); sheet.scrollTop = y; (on?.set || on?.do) && sheet.querySelector(on.set ? `[data-set=${on.set}]` : `[data-do=${on.do}]`)?.focus({ preventScroll: true }); } if (text && !$('[data-do=listen]') && !sheet.open && document.activeElement === document.body) route(); });
 
 dress();
 try {
