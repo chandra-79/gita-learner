@@ -75,8 +75,8 @@ function top(c, size, left, title, right = '') {
   return `<header class="head"><div class="top">${left}<span>${right}<button data-do="settings" aria-label="${t('settings')}">Aa</button></span></div><div class="title">${title}</div></header>`;
 }
 const mail = (subject, body) => `mailto:info@ajnacs.com?subject=${encodeURIComponent(subject)}&amp;body=${encodeURIComponent(body)}`;
-const page = (c, size, left, title, body, right) => { main.innerHTML = `${top(c, size, left, title, right)}<div class="body">${body}<footer><a href="https://chandralanka.com/#gita-learner"><img class="on-day" src="icons/sun.svg" alt="" width="34" height="34"><img class="on-night" src="icons/sun-night.svg" alt="" width="34" height="34">chandralanka.com</a><a href="https://chandralanka.com/">${t('projects')}</a>
-  <p><a href="${mail('Feedback on Gita Learner', 'What happened, or what is missing:\n')}">${t('feedback')}</a><a href="${mail('Thank you for Gita Learner', 'How it helped:\n')}">${t('thanks')}</a><button data-do="sharePage">${t('sharePage')}</button></p><small lang="en" dir="ltr">© 2026 Ajna Consulting Services. Work by others belongs to them, under its own licence.</small></footer></div>`; };
+const page = (c, size, left, title, body, right) => { main.innerHTML = `${top(c, size, left, title, right)}<div class="body">${body}<footer><a class="home" href="https://chandralanka.com/#gita-learner" aria-label="${t('projects')}"><img class="on-day" src="icons/sun.svg" alt="" width="64" height="64"><img class="on-night" src="icons/sun-night.svg" alt="" width="64" height="64"></a>
+  <div><p><a href="${mail('Feedback on Gita Learner', 'What happened, or what is missing:\n')}">${t('feedback')}</a><a href="${mail('Thank you for Gita Learner', 'How it helped:\n')}">${t('thanks')}</a><button data-do="sharePage">${t('sharePage')}</button><a href="https://chandralanka.com/#gita-learner">${t('projects')}</a></p><small lang="en" dir="ltr">© 2026 Ajna Consulting Services. Work by others belongs to them, under its own licence.</small></div></footer></div>`; };
 const back = h => `<a href="#${h}">${t('back')}</a>`, calm = () => me.still || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // A shower of petals, for a finished chapter, a reading milestone, a good quiz or a verse learnt.
@@ -389,7 +389,7 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.3', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.4', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });

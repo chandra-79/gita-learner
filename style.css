@@ -77,7 +77,7 @@ dialog h1 { font: 400 32px/1.15 Show, Verse, serif; margin: 16px 0 6px; }
 .row b { font: 400 21px/1.2 Show, serif; min-width: 2.6em; color: var(--mark); font-variant-numeric: lining-nums; }
 .row span { flex: 1; min-width: 0; } .row i { font: 400 18px/1.5 Verse, serif; display: block; overflow-wrap: anywhere; } .row small { display: block; color: var(--soft); font-size: 14px; }
 
-footer { margin-top: 48px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; } footer a { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; color: var(--soft); text-decoration: none; } footer a:hover { color: var(--mark); }
+footer { margin-top: 48px; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px 28px; } footer .home img { width: 64px; height: 64px; }
 .on-night, :root[data-look=night] .on-day { display: none; } :root[data-look=night] .on-night { display: block; }
 
 /* Picture cards */
@@ -203,4 +203,5 @@ dialog input[type=range] { width: 100%; accent-color: var(--mark); min-height: 4
   #art .flag { transform-origin: 0 -214px; animation: flag 2.6s ease-in-out infinite alternate; } @keyframes flag { from { transform: skewY(-5deg) scaleX(1); } to { transform: skewY(6deg) scaleX(.92); } }
 }
 @media (forced-colors: active) { .w.off { background: CanvasText; } #art { display: none; } .head { color: CanvasText; } }
-footer p { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0 22px; margin: 6px 0 0; border-top: 1px solid var(--line); padding-top: 6px; font-size: 14px; } footer p :is(a, button) { min-height: 44px; padding: 0; color: var(--soft); font-size: 14px; text-decoration: none; } footer p :is(a, button):hover { color: var(--mark); text-decoration: underline; } footer small { color: var(--soft); font-size: 13px; }
+footer p { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 0; } footer p :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; padding: 0; color: var(--ink); font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; } footer p :is(a, button):hover { color: var(--mark); } footer small { display: block; margin-top: 6px; color: var(--soft); font-size: 14px; }
+@media (max-width: 560px) { footer { align-items: start; } }
