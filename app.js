@@ -213,7 +213,7 @@ function grade(id, g) {
   active();
   const l = me.learn[id], box = !l ? 0 : g === 0 ? 0 : g === 1 ? l.box : Math.min(l.box + 1, GAPS.length - 1);
   if (!l && g === 0) { step = 1; shown.clear(); return reciteView(id); }
-  const early = l && g === 2 && l.due > today(); // practice before the day does not push the next review further away
+  const early = l && g > 0 && l.due > today(); // practice before the day does not push the next review further away
   if (!early) me.learn[id] = { box, due: today() + (l && g === 0 ? 0 : GAPS[box]) };
   if (l && g === 0) again.push(id);
   keep(); step = 0; shown.clear();
@@ -392,7 +392,7 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.6', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.7', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });
