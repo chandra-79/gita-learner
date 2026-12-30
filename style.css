@@ -85,9 +85,11 @@ footer { margin-top: 48px; display: grid; grid-template-columns: auto 1fr; align
 .gallery a { position: relative; display: flex; align-items: flex-end; aspect-ratio: 4 / 5; border-radius: 14px; overflow: hidden; color: var(--night); text-decoration: none; background: #1b110c; isolation: isolate; }
 .plans.gallery a { aspect-ratio: 1; } .gallery a img { height: 76%; }
 .gallery img, .quiz img { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .7s cubic-bezier(.2, .7, .2, 1); }
-.gallery a::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(to top, #1b110c 30%, rgb(27 17 12 / .5) 48%, transparent 64%); }
+.gallery a > span { background: linear-gradient(to top, #1b110c calc(100% - 42px), rgb(27 17 12 / .6) calc(100% - 22px), transparent); } /* The shade is as tall as the words. */
+.plans.gallery i:is(:lang(ta), :lang(ml), :lang(te), :lang(kn)) { font-size: 16px; } /* Long words, which broke in the middle */
+@media (min-width: 640px) { .plans.gallery i:lang(ta) { font-size: 14px; margin-inline: -2px; } }
 .gallery b { position: absolute; top: 9px; inset-inline-start: 11px; min-width: 40px; height: 40px; padding: 0 8px; border-radius: 20px; background: rgb(20 11 7 / .72); display: grid; place-items: center; font: 400 22px/1 Show, serif; }
-.gallery span { padding: 12px 12px 15px; min-width: 0; width: 100%; } .gallery i { display: block; font: 400 19px/1.3 Show, Verse, serif; overflow-wrap: anywhere; } .gallery small { display: block; font-size: 13.500px; line-height: 1.35; margin-top: 2px; }
+.gallery span { padding: 34px 12px 15px; min-width: 0; width: 100%; } .gallery i { display: block; font: 400 19px/1.3 Show, Verse, serif; overflow-wrap: anywhere; } .gallery small { display: block; font-size: 13.500px; line-height: 1.35; margin-top: 2px; }
 .gallery u { position: absolute; inset: auto 0 0; height: 5px; background: linear-gradient(#ffc93c 0 0) 0 / var(--n) 100% no-repeat rgb(255 255 255 / .25); }
 
 /* Today */
@@ -130,7 +132,7 @@ input[type=search], select { width: 100%; min-height: 54px; background: var(--li
 .pair { display: grid; gap: 4px 24px; background: var(--lift); border-radius: 14px; padding: 16px 18px 6px; margin: 0 0 14px; } .pair p { font: 400 calc(17px * var(--size))/1.55 Verse, serif; } .pair b { display: block; font: 600 14px/1.5 UI, sans-serif; } .pair a { min-height: 28px; display: inline-flex; align-items: center; }
 .beat { font: 400 calc(18px * var(--size))/1.2 Verse, serif; margin: 6px 0 4px; } #more .beat p, .beat p { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 12px; font-size: inherit; line-height: inherit; }
 .beat span { min-width: 1.7em; text-align: center; padding: 6px 4px 9px; border-radius: 7px; background: linear-gradient(var(--mark) 0 0) 50% 100% / 8px 4px no-repeat var(--lift); } .beat .long { min-width: 2.2em; background-size: 100% 4px; } @media (max-width: 639px) { .beat { font-size: calc(16px * var(--size)); } #more .beat p, .beat p { gap: 4px; } .beat span { min-width: 1.4em; padding-inline: 3px; } }
-[data-words] { margin-bottom: 18px; } .explore.gallery a::before { background: linear-gradient(to top, #1b110c 46%, rgb(27 17 12 / .72) 68%, transparent 86%); } .beat .now { background-color: var(--mark); color: var(--bg); }
+[data-words] { margin-bottom: 18px; } .beat .now { background-color: var(--mark); color: var(--bg); }
 .line-act { background: var(--lift); border-radius: 22px; padding: 0 20px; font-weight: 600; margin: 4px 0 18px; } .line-act:hover { box-shadow: inset 0 0 0 2px var(--mark); } .drum { margin-bottom: 26px; }
 .words { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 10px; margin-top: 18px; } .word { display: block; background: var(--lift); border-radius: 12px; padding: 11px 14px; text-decoration: none; min-width: 0; overflow-wrap: anywhere; } .word:hover { box-shadow: inset 0 0 0 2px var(--mark); } .word span { font: 400 21px/1.5 Verse, serif; } .word i { color: var(--soft); } .word small { display: block; font-size: 14.500px; }
 .names { list-style: none; margin: 0; padding: 0; } .names li { border-top: 1px solid var(--line); padding: 14px 0 6px; } .names h3 { margin: 0; } .names h3 i { font: italic 400 17px/1.4 Verse, serif; color: var(--soft); } .names p { margin: 2px 0 4px; } .ids { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; } .ids a { display: inline-flex; align-items: center; min-height: 40px; font: 400 18px/1 Show, serif; }
