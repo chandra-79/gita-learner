@@ -95,12 +95,13 @@ const MILES = [3, 7, 14, 21, 30, 50, 75, 100, 200, 365];
 function active() {
   const d = today(), w = me.row;
   me.days[d] = 1;
-  if (w.last === d) return;
+  if (w.last === d || w.last === d + 1) return; // tomorrow's date is already in after a flight west
   me.row = { n: w.last === d - 1 ? w.n + 1 : 1, last: d }; me.best = Math.max(me.best, me.row.n);
   if (MILES.includes(me.row.n)) { say(say2('mile', me.row.n)); petals(); }
 }
 const rowNow = () => me.row.last >= today() - 1 ? me.row.n : 0;
 let reading; // a verse counts as read after five seconds on the screen, or when you go on from it
+const watch = id => { clearTimeout(reading); reading = setTimeout(() => { if (me.at === id && $('main [data-do=read]') && !document.hidden) markRead(id); }, 5000); };
 const unread = new Set(); // verses marked unread by hand stay unread until the app is opened again
 function markRead(id, byHand) {
   if (unread.has(id) && !byHand) return;
@@ -119,7 +120,7 @@ const where = v => `${t('chapter')} ${v.c} · ${t('verse')} ${v.n}`;
 
 function readView(i) {
   const v = text.verses[i], id = ref(v), prev = text.verses[i - 1], next = text.verses[i + 1];
-  me.at = id; me.seen = [[id, Date.now()], ...me.seen.filter(([k]) => k !== id)].slice(0, 50); keep(); clearTimeout(reading); reading = setTimeout(() => { if (me.at === id && $('main [data-do=read]') && !document.hidden) markRead(id); }, 5000);
+  me.at = id; me.seen = [[id, Date.now()], ...me.seen.filter(([k]) => k !== id)].slice(0, 50); keep(); clearTimeout(reading); watch(id);
   const plan = PLANS[me.plan]?.() ?? [], at = plan.indexOf(id), after = at < 0 ? null : plan[at + 1];
   page(v.c, 'mid', `<a href="#chapter/${v.c}">${t('chapter')} ${v.c}</a>`, `<h1 class="num">${id}</h1><p class="name" lang="${tag(me.script)}">${esc(name(v.c))}</p><p lang="en" dir="ltr">${text.names[v.c - 1][1]}</p>`, `
   <article aria-label="${where(v)}">
@@ -212,7 +213,8 @@ function grade(id, g) {
   active();
   const l = me.learn[id], box = !l ? 0 : g === 0 ? 0 : g === 1 ? l.box : Math.min(l.box + 1, GAPS.length - 1);
   if (!l && g === 0) { step = 1; shown.clear(); return reciteView(id); }
-  me.learn[id] = { box, due: today() + (l && g === 0 ? 0 : GAPS[box]) };
+  const early = l && g === 2 && l.due > today(); // practice before the day does not push the next review further away
+  if (!early) me.learn[id] = { box, due: today() + (l && g === 0 ? 0 : GAPS[box]) };
   if (l && g === 0) again.push(id);
   keep(); step = 0; shown.clear();
   if (!l) { say(t('done')); petals(26); const next = text.verses[index.get(id) + 1]; location.hash = next ? 'recite/' + ref(next) : 'recite'; } else route();
@@ -266,7 +268,7 @@ function tour() {
   $('dialog .main-act').focus();
 }
 function planView(k) {
-  if (!PLANS[k]) return todayView();
+  if (!Object.hasOwn(PLANS, k)) return todayView();
   const p = PLANS[k](), left = p.find(x => !me.read[x]), done = p.filter(x => me.read[x]).length;
   me.plan = k; keep();
   page({ beginner: 5, essentials: 11, karma: 3, journey: 18 }[k], 'mid', back('today'), `<h1>${t(k)}</h1><p><bdi dir="ltr">${done} / ${p.length}</bdi></p>`, `<div class="bar" aria-hidden="true"><i style="--n:${done / p.length * 100}%"></i></div>
@@ -278,7 +280,7 @@ function planView(k) {
 let quiz;
 const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 async function startQuiz(kind) {
-  await needScript('roman');
+  try { await needScript(kind === 'en' ? '' : kind); } catch { return say(t('needNet'), 6000); }
   quiz = { kind, at: 0, right: 0, ask: mix(text.verses.map((v, i) => i)).slice(0, 10).map(i => ({ i, from: mix([text.verses[i].c, ...mix([...Array(18).keys()].map(c => c + 1).filter(c => c !== text.verses[i].c)).slice(0, 3)]) })) };
   if (here() === 'quiz') quizView(); else location.hash = 'quiz';
 }
@@ -340,7 +342,7 @@ async function find(q) {
   if (asked.trim() !== q || !$('#found')) return;
   box.innerHTML = hits.length ? `<p class="soft small">${hits.length}</p><ul class="list">${hits.slice(0, 60).map(i => {
     const v = text.verses[i], en = v.en.filter(l => l[0] !== '@').join(' '), at = plain(en).indexOf(p), from = Math.max(0, at - 50);
-    return `<li><a class="row" href="#${ref(v)}"><b>${ref(v)}</b><span><i lang="${tag(me.script)}" dir="ltr">${esc(lines(i, me.script).find(l => l[0] !== '@'))}</i><small lang="en" dir="ltr">${from ? '…' : ''}${esc(en.slice(from, from + 130))}…</small></span></a></li>`;
+    return `<li><a class="row" href="#${ref(v)}"><b>${ref(v)}</b><span><i lang="${tag(me.script)}" dir="ltr">${esc(lines(i, me.script).find(l => l[0] !== '@'))}</i><small lang="en" dir="ltr">${from ? '…' : ''}${esc(en.slice(from, from + 130))}${from + 130 < en.length ? '…' : ''}</small></span></a></li>`;
   }).join('')}</ul>` : `<p class="soft">${t('nothing')}</p>`;
 }
 function aboutView() {
@@ -372,7 +374,7 @@ function aboutView() {
 }
 
 // An Indian voice reads the Devanagari. Without one, an English voice reads the Roman letters, which is rougher.
-const deva = () => speechSynthesis.getVoices().find(v => /^(sa|hi|mr)\b/i.test(v.lang));
+const deva = () => speechSynthesis.getVoices().find(v => /^(sa|hi|mr)(?![a-z])/i.test(v.lang));
 const english = () => ['en-IN', 'en'].map(l => speechSynthesis.getVoices().find(v => v.lang.replace('_', '-').startsWith(l))).find(Boolean);
 const voice = () => 'speechSynthesis' in window && (deva() ?? (scripts.roman && english()));
 let nudge;
@@ -381,15 +383,16 @@ function listen(id) {
   if (speechSynthesis.speaking) return speechSynthesis.cancel();
   const v = voice(), i = index.get(id); if (!v) return;
   const words = lines(i, deva() ? 'devanagari' : 'roman').join(' , ').replace(/[@।॥|]/g, ' ').replace(/[ऽ'’]/g, ''), u = new SpeechSynthesisUtterance(words);
-  u.voice = v; u.lang = v.lang; u.rate = me.rate ?? .7; u.onend = u.onerror = () => clearInterval(nudge);
+  u.voice = v; u.lang = v.lang.replace('_', '-'); // Android writes hi_IN
+  u.rate = me.rate ?? .7; u.onend = u.onerror = () => clearInterval(nudge);
   speechSynthesis.speak(u); say(t('device'));
-  nudge = setInterval(() => { speechSynthesis.pause(); speechSynthesis.resume(); }, 1e4); // Chrome falls silent after about 15 seconds otherwise
+  if (!v.localService && !/Android/.test(navigator.userAgent)) nudge = setInterval(() => { speechSynthesis.pause(); speechSynthesis.resume(); }, 1e4); // Chrome on a computer falls silent after about 15 seconds otherwise; on Android a pause would end it
 }
 
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.5', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.6', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });
@@ -426,6 +429,7 @@ async function set(k, v) {
   if (next.second === next.script) next.second = '';
   for (const x of ['script', 'second']) try { await needScript(next[x]); } catch { next[x] = me[x]; missing = 1; } // offline and not kept yet
   if (next.second === next.script) next.second = '';
+  if (k !== 'lang' || next.script !== me.script) delete me.want;
   for (const x of ['lang', 'script', 'second']) me[x] = next[x];
   keep(); dress(); route();
   if (sheet.open) { const y = sheet.scrollTop; settings(); sheet.scrollTop = y; sheet.querySelector(`[data-set=${k}]`)?.focus({ preventScroll: true }); }
@@ -453,6 +457,9 @@ function bringBack(d) { // a copy from this version, or an Export file from the 
   for (const k of Object.keys(d.read ?? d.progress ?? {})) if (good(was(k))) me.read[was(k)] = 1;
   if (d.row?.last > me.row.last && Number.isInteger(d.row.n)) me.row = { n: d.row.n, last: d.row.last };
   for (const k of Object.keys(d.days ?? {})) if (/^\d+$/.test(k)) me.days[k] = 1;
+  let end = today(), n = 0; if (!me.days[end]) end--; while (me.days[end - n]) n++; // the days of both together may join up
+  if (n > rowNow()) me.row = { n, last: end };
+  me.best = Math.max(me.best, me.row.n);
   if (Number.isInteger(d.best)) me.best = Math.max(me.best, d.best);
   keep();
 }
@@ -493,7 +500,7 @@ const DO = {
   note: b => { const n = $('.note'); n.hidden = !n.hidden; b.setAttribute('aria-expanded', !n.hidden); if (!n.hidden) n.focus(); },
   share: async () => {
     const i = index.get(me.at), url = `${location.origin}${location.pathname}#${me.at}`, body = `${lines(i, me.script).map(l => l.replace('@', '')).join('\n')}\n\n${text.verses[i].en.map(l => l.replace('@', '')).join('\n')}\n(Gita ${me.at}, tr. Annie Besant)`;
-    try { if (navigator.share) await navigator.share({ text: body, url }); else { await navigator.clipboard.writeText(`${body}\n${url}`); say(t('copied')); } } catch {}
+    try { if (navigator.share) await navigator.share({ text: body, url }); else { await navigator.clipboard.writeText(`${body}\n${url}`); say(t('copied')); } } catch (e) { if (e.name !== 'AbortError') say(url, 7000); }
   },
   sharePage: async () => {
     const url = `${location.origin}${location.pathname}${location.hash}`;
@@ -515,6 +522,7 @@ const DO = {
 document.addEventListener('toggle', e => { const k = e.target.dataset?.part; if (k && e.target.isConnected && e.target.open !== (me.open?.[k] ?? k === me.lang)) { me.open = { ...me.open, [k]: e.target.open }; keep(); } }, true);
 document.addEventListener('click', e => {
   if (e.target === sheet) return sheet.close();
+  if (e.target.closest('.skip')) { e.preventDefault(); main.focus(); return; } // stays on this page
   if (e.target.closest('[rel=next], [rel=plan]') && $('main [data-do=read]')) markRead(me.at); // only from a verse, not from a chapter or poem page
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.do) DO[b.dataset.do](b);
@@ -543,9 +551,9 @@ document.addEventListener('keydown', e => {
   else if (e.key === '/') { e.preventDefault(); location.hash = 'search'; }
   else if (e.key === 'ArrowRight') $('[rel=next]')?.click(); else if (e.key === 'ArrowLeft') $('[rel=prev]')?.click();
 });
-let x0, y0;
-main.addEventListener('touchstart', e => { [x0, y0] = [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true });
-main.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; if (Math.abs(dx) > 70 && Math.abs(dy) < 40 && !getSelection().toString()) $(dx < 0 ? '[rel=next]' : '[rel=prev]')?.click(); }, { passive: true });
+let x0, y0; // a swipe is one finger on a page at its normal size, not a pinch or a look around a zoomed page
+main.addEventListener('touchstart', e => { [x0, y0] = e.touches.length > 1 || (window.visualViewport?.scale ?? 1) > 1.05 || /INPUT|TEXTAREA/.test(e.target.tagName) ? [] : [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true });
+main.addEventListener('touchend', e => { if (x0 === undefined) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; if (Math.abs(dx) > 70 && Math.abs(dy) < 40 && !getSelection().toString()) $(dx < 0 ? '[rel=next]' : '[rel=prev]')?.click(); }, { passive: true });
 addEventListener('hashchange', route);
 // Another tab saved something: take it over, so that this tab does not write its older copy back.
 let behind = false;
@@ -553,7 +561,8 @@ addEventListener('storage', e => {
   if (e.key !== 'gita' || !e.newValue) return;
   try { const d = JSON.parse(e.newValue); for (const k of ['read', 'saved', 'notes', 'learn', 'days', 'seen', 'row', 'best']) if (d[k] !== undefined) me[k] = d[k]; behind = true; } catch {}
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && behind && !sheet.open && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) { behind = false; route(); } });
+let drawnOn = today(); // an app left open overnight shows the new day when someone comes back
+document.addEventListener('visibilitychange', () => { if (!document.hidden && text) { if (drawnOn !== today()) { drawnOn = today(); behind = true; } if ($('main [data-do=read]')) watch(me.at); } if (!document.hidden && behind && !sheet.open && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) { behind = false; route(); } });
 addEventListener('offline', () => say(t('offline'), 6000));
 window.speechSynthesis?.addEventListener?.('voiceschanged', () => { if (sheet.classList.contains('wide') && voice() && !sheet.querySelector('[data-set=rate]')) { const y = sheet.scrollTop, on = document.activeElement?.dataset; settings(); sheet.scrollTop = y; (on?.set || on?.do) && sheet.querySelector(on.set ? `[data-set=${on.set}]` : `[data-do=${on.do}]`)?.focus({ preventScroll: true }); } if (text && !$('[data-do=listen]') && !sheet.open && document.activeElement === document.body) route(); });
 
@@ -561,8 +570,13 @@ dress();
 try {
   const got = await getJSON('data/text.json'); got.verses.forEach((v, i) => index.set(ref(v), i));
   if (!SCRIPTS[me.script]) me.script = 'devanagari';
-  try { await needScript(me.script); await needScript(me.second); } catch { me.script = 'devanagari'; me.second = ''; }
+  if (me.want) { Object.assign(me, me.want); delete me.want; }
+  const asked = { script: me.script, second: me.second }; let missing;
+  try { await needScript(me.script); } catch { me.script = 'devanagari'; missing = 1; }
+  try { await needScript(me.second); } catch { me.second = ''; missing = 1; }
+  if (missing) me.want = asked; // offline, and that script is not kept here yet: it comes back next time
   text = got; keep(); route();
+  if (missing) say(t('needNet'), 6000);
   if (isNew && !location.hash) tour();
   needScript('roman').then(() => { if (/^\d|^$/.test(here()) && !$('[data-do=listen]') && voice() && !sheet.open && document.activeElement === document.body) route(); }).catch(() => {});
 } catch { main.innerHTML = '<p>The verses could not be loaded. Check your connection and try again.</p>'; }

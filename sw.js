@@ -1,7 +1,15 @@
 // Keeps the whole app for offline use. Change VERSION with every release.
-const VERSION = 'gita-3.2.5';
+const VERSION = 'gita-3.2.6';
 const SHELL = ['./', 'fonts.css', 'style.css', 'look.js', 'app.js', 'about.js', 'art.js', 'explore.js', 'strings.js', 'manifest.json', 'data/text.json', 'data/deep.json', 'data/script-roman.json', 'fonts/tiro-devanagari-sanskrit.woff2', 'fonts/source-serif-4.woff2', 'fonts/source-serif-4-ext.woff2', 'fonts/source-sans-3.woff2', 'fonts/rozha-one-devanagari-400-normal.woff2', 'fonts/rozha-one-latin-400-normal.woff2', 'icons/sun.svg', 'icons/sun-night.svg', 'icons/icon-32.png', 'icons/icon-192.png'];
-addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => skipWaiting())));
+addEventListener('install', e => e.waitUntil((async () => {
+  const c = await caches.open(VERSION);
+  await c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })));
+  // The scripts, fonts and chapters this reader has used come along to the new version, so they still open offline.
+  const used = new Set();
+  for (const k of await caches.keys()) if (k !== VERSION) for (const r of await (await caches.open(k)).keys()) used.add(r.url);
+  await Promise.allSettled([...used].map(async u => { if (!await c.match(u)) await c.add(new Request(u, { cache: 'reload' })); }));
+  await skipWaiting();
+})()));
 addEventListener('activate', e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== VERSION) await caches.delete(k);
   await clients.claim();
