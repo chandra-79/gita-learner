@@ -202,7 +202,11 @@ dialog input[type=range] { width: 100%; accent-color: var(--mark); min-height: 4
   #art .sag { animation: bob 9s ease-in-out infinite; } #art .fan { animation: fan 8s ease-in-out infinite alternate; } @keyframes fan { from { transform: rotate(-1.3deg); } to { transform: rotate(1.3deg); } }
   #art .flag { transform-origin: 0 -214px; animation: flag 2.6s ease-in-out infinite alternate; } @keyframes flag { from { transform: skewY(-5deg) scaleX(1); } to { transform: skewY(6deg) scaleX(.92); } }
 }
-@media (forced-colors: active) { .w.off { background: CanvasText; } #art { display: none; } .head { color: CanvasText; } }
+@media (forced-colors: active) { .w.off { background: CanvasText; } #art { display: none; } .head { color: CanvasText; }
+  /* these colors take every background away: what is chosen, and the switches, are drawn in them */
+  .seg input:checked + span, .cal .did { forced-color-adjust: none; background: Highlight; color: HighlightText; } .bar { outline: 1px solid CanvasText; } .bar i { forced-color-adjust: none; background: Highlight; }
+  .switch input { forced-color-adjust: none; background: Canvas; box-shadow: inset 0 0 0 2px CanvasText; } .switch input:checked { background: Highlight; } .switch input::before, .switch input::after { background: CanvasText; } .switch input:checked::before, .switch input:checked::after { background: HighlightText; }
+}
 footer p { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 0; } footer p :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; padding: 0; color: var(--ink); font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; } footer p :is(a, button):hover { color: var(--mark); } footer small { display: block; margin-top: 6px; color: var(--soft); font-size: 14px; }
 @media (max-width: 560px) { footer { align-items: start; } }
 /* Paper: the page without its buttons, in the day look (app.js), with its picture and its white words. */
