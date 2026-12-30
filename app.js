@@ -58,6 +58,7 @@ function dress() {
   root.lang = me.lang; root.dir = me.lang === 'ur' ? 'rtl' : 'ltr'; root.style.setProperty('--size', me.size);
   root.dataset.look = me.look === 'auto' ? (dark.matches ? 'night' : 'day') : me.look; root.classList.toggle('still', !!me.still);
 }
+addEventListener('beforeprint', () => { document.documentElement.dataset.look = 'day'; }); addEventListener('afterprint', () => dress()); // paper is white
 function nav(here) {
   const due = dueNow().length;
   $('#nav').innerHTML = [['today', 'today'], ['read', me.at], ['recite', 'recite'], ['review', 'review'], ['search', 'search']].map(([k, h]) => `<a href="#${h}"${here === k ? ' aria-current="page"' : ''}>${ic(k)}<span>${t(k)}</span>${k === 'review' && due ? `<small>${due}</small>` : ''}</a>`).join('');
@@ -404,7 +405,7 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.8', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.9', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });

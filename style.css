@@ -169,7 +169,7 @@ dialog input[type=range] { width: 100%; accent-color: var(--mark); min-height: 4
 .petals { position: fixed; z-index: 6; inset: 0; overflow: hidden; pointer-events: none; } .petals i { position: absolute; top: 0; border-radius: 100% 0; }
 
 @media (min-width: 640px) { .gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); } .plans.gallery { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (min-width: 900px) {
+@media screen and (min-width: 900px) {
   :root { --rail: 96px; --art: clamp(360px, 40vw, 760px); }
   #nav { inset: 0 auto 0 0; width: var(--rail); flex-direction: column; justify-content: center; gap: 10px; border-top: 0; padding: 20px 6px; } [dir=rtl] #nav { inset: 0 0 0 auto; }
   #nav a { flex: none; min-height: 68px; font-size: 13.500px; }
@@ -205,3 +205,10 @@ dialog input[type=range] { width: 100%; accent-color: var(--mark); min-height: 4
 @media (forced-colors: active) { .w.off { background: CanvasText; } #art { display: none; } .head { color: CanvasText; } }
 footer p { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 0; } footer p :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; padding: 0; color: var(--ink); font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; } footer p :is(a, button):hover { color: var(--mark); } footer small { display: block; margin-top: 6px; color: var(--soft); font-size: 14px; }
 @media (max-width: 560px) { footer { align-items: start; } }
+/* Paper: the page without its buttons, in the day look (app.js), with its picture and its white words. */
+@media print {
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff; } :root { --bg: #fff !important; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .skip, #nav, #say, .petals, .acts, .main-act, .turn, footer p:first-of-type { display: none !important; }
+  .top { visibility: hidden; } footer { margin-top: 14px; } main { padding-bottom: 0; } .body { max-width: none; } article, .body .sa, .body .en, .gallery > * { break-inside: avoid; }
+}
