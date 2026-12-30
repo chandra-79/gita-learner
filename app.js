@@ -408,7 +408,7 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.11', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.12', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });
@@ -577,6 +577,10 @@ addEventListener('storage', e => {
   if (e.key !== 'gita' || !e.newValue) return;
   try { const d = JSON.parse(e.newValue); for (const k of ['read', 'saved', 'notes', 'learn', 'days', 'seen', 'row', 'best']) if (d[k] !== undefined) me[k] = d[k]; behind = true; } catch {}
 });
+// Light or dark chosen on another chandralanka.com page, while this one stayed open, holds here too.
+{ const shared = () => /(?:^|; )mode=(dark|light)/.exec(document.cookie)?.[1]; let known = shared();
+  const follow = () => { const c = shared(); if (document.hidden || c === known) return; known = c; const pick = c === 'light' ? 'day' : 'night'; if (!c || pick === me.look) return; me.look = pick; keep(); dress(); };
+  addEventListener('pageshow', follow); document.addEventListener('visibilitychange', follow); }
 let drawnOn = today(); // an app left open overnight shows the new day when someone comes back
 document.addEventListener('visibilitychange', () => { if (!document.hidden && text) { if (drawnOn !== today()) { drawnOn = today(); behind = true; } if ($('main [data-do=read]')) watch(me.at); } if (!document.hidden && behind && !sheet.open && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) { behind = false; route(); } });
 addEventListener('offline', () => say(t('offline'), 6000));
