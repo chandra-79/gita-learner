@@ -119,7 +119,7 @@ const where = v => `${t('chapter')} ${v.c} · ${t('verse')} ${v.n}`;
 
 function readView(i) {
   const v = text.verses[i], id = ref(v), prev = text.verses[i - 1], next = text.verses[i + 1];
-  me.at = id; me.seen = [[id, Date.now()], ...me.seen.filter(([k]) => k !== id)].slice(0, 50); keep(); clearTimeout(reading); reading = setTimeout(() => { if (here() === id && !document.hidden) markRead(id); }, 5000);
+  me.at = id; me.seen = [[id, Date.now()], ...me.seen.filter(([k]) => k !== id)].slice(0, 50); keep(); clearTimeout(reading); reading = setTimeout(() => { if (me.at === id && $('main [data-do=read]') && !document.hidden) markRead(id); }, 5000);
   const plan = PLANS[me.plan]?.() ?? [], at = plan.indexOf(id), after = at < 0 ? null : plan[at + 1];
   page(v.c, 'mid', `<a href="#chapter/${v.c}">${t('chapter')} ${v.c}</a>`, `<h1 class="num">${id}</h1><p class="name" lang="${tag(me.script)}">${esc(name(v.c))}</p><p lang="en" dir="ltr">${text.names[v.c - 1][1]}</p>`, `
   <article aria-label="${where(v)}">
@@ -389,7 +389,7 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.4', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.5', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });
@@ -457,7 +457,7 @@ function bringBack(d) { // a copy from this version, or an Export file from the 
   keep();
 }
 
-const here = () => decodeURIComponent(location.hash.slice(1));
+const here = () => { const h = location.hash.slice(1); try { return decodeURIComponent(h); } catch { return h; } }; // a link cut off halfway still opens the app
 let last, fresh;
 function route() {
   if (!text) return;
@@ -515,7 +515,7 @@ const DO = {
 document.addEventListener('toggle', e => { const k = e.target.dataset?.part; if (k && e.target.isConnected && e.target.open !== (me.open?.[k] ?? k === me.lang)) { me.open = { ...me.open, [k]: e.target.open }; keep(); } }, true);
 document.addEventListener('click', e => {
   if (e.target === sheet) return sheet.close();
-  if (e.target.closest('[rel=next], [rel=plan]')) markRead(me.at);
+  if (e.target.closest('[rel=next], [rel=plan]') && $('main [data-do=read]')) markRead(me.at); // only from a verse, not from a chapter or poem page
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.do) DO[b.dataset.do](b);
   else if (b.dataset.word) { shown.add(+b.dataset.word); here() === 'review' ? reviewView() : reciteView(current()); ($('.w.off') ?? $('[data-do=hide], [data-grade]'))?.focus(); }
@@ -547,6 +547,13 @@ let x0, y0;
 main.addEventListener('touchstart', e => { [x0, y0] = [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true });
 main.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; if (Math.abs(dx) > 70 && Math.abs(dy) < 40 && !getSelection().toString()) $(dx < 0 ? '[rel=next]' : '[rel=prev]')?.click(); }, { passive: true });
 addEventListener('hashchange', route);
+// Another tab saved something: take it over, so that this tab does not write its older copy back.
+let behind = false;
+addEventListener('storage', e => {
+  if (e.key !== 'gita' || !e.newValue) return;
+  try { const d = JSON.parse(e.newValue); for (const k of ['read', 'saved', 'notes', 'learn', 'days', 'seen', 'row', 'best']) if (d[k] !== undefined) me[k] = d[k]; behind = true; } catch {}
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && behind && !sheet.open && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) { behind = false; route(); } });
 addEventListener('offline', () => say(t('offline'), 6000));
 window.speechSynthesis?.addEventListener?.('voiceschanged', () => { if (sheet.classList.contains('wide') && voice() && !sheet.querySelector('[data-set=rate]')) { const y = sheet.scrollTop, on = document.activeElement?.dataset; settings(); sheet.scrollTop = y; (on?.set || on?.do) && sheet.querySelector(on.set ? `[data-set=${on.set}]` : `[data-do=${on.do}]`)?.focus({ preventScroll: true }); } if (text && !$('[data-do=listen]') && !sheet.open && document.activeElement === document.body) route(); });
 
