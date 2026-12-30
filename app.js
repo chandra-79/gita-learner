@@ -316,17 +316,20 @@ async function picture() {
   const c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d'), [deep, light] = WORLD[v.c], art = new Image();
   art.src = thumb(v.c); await art.decode();
   const fold = ls => ls.flatMap(l => { const who = l[0] === '@', out = []; let now = ''; for (const w of l.replace('@', '').replace(/ (?=[।॥|]+$)/, '\u00a0').split(' ')) { const tryIt = now ? now + ' ' + w : w; if (now && g.measureText(tryIt).width > W - 2 * M) { out.push([now, who]); now = w; } else now = tryIt; } return [...out, [now, who]]; });
-  let k = 1.12, a, b, high;
-  do { k -= .04; g.font = `${54 * k}px Verse`; a = fold(sa); const wide = a.some(([l]) => g.measureText(l).width > W - 2 * M); g.font = `${36 * k}px Verse`; b = fold(v.en); high = a.length * 88 * k + 60 + b.length * 52 * k; if (!wide && high < H - 640) break; } while (k > .3);
+  let k = 1.12, z, a, b, high; // one very long word makes only the verse smaller, not the English under it
+  do {
+    z = k -= .04; do { g.font = `${54 * z}px Verse`; a = fold(sa); } while (a.some(([l]) => g.measureText(l).width > W - 2 * M) && (z -= .02) > .3);
+    g.font = `${36 * k}px Verse`; b = fold(v.en); high = a.length * 88 * z + 60 + b.length * 52 * k;
+  } while (high >= H - 640 && k > .3);
   // The picture fills the top, and fades into the chapter's deep colour where the words are.
   const artH = Math.min(810, H - 130 - high), dark = `color-mix(in srgb, ${deep} 62%, #0d0806)`;
   g.fillStyle = dark; g.fillRect(0, 0, W, H);
   const up = Math.max(W / 800, artH / 600), w = 800 * up, h = 600 * up; g.drawImage(art, (W - w) / 2, (artH - h) / 2 > 0 ? 0 : (artH - h) / 2, w, h);
   g.fillStyle = dark; g.fillRect(0, artH, W, H - artH);
   for (let q = 0; q < 160; q++) { g.globalAlpha = (q / 160) ** 1.6; g.fillRect(0, artH - 160 + q, W, 1); } g.globalAlpha = 1;
-  let y = artH + 30 + 40 * k;
-  g.font = `${54 * k}px Verse`; for (const [l, who] of a) { g.fillStyle = who ? light : '#fff8ea'; g.fillText(l, M, y); y += 88 * k; }
-  g.fillStyle = light; g.fillRect(M, y - 34 * k, 90, 5); y += 40;
+  let y = artH + 30 + 40 * z;
+  g.font = `${54 * z}px Verse`; for (const [l, who] of a) { g.fillStyle = who ? light : '#fff8ea'; g.fillText(l, M, y); y += 88 * z; }
+  g.fillStyle = light; g.fillRect(M, y - 34 * z, 90, 5); y += 74 - 34 * z;
   g.font = `${36 * k}px Verse`; for (const [l, who] of b) { g.fillStyle = who ? light : '#fff8ea'; g.fillText(l, M, y); y += 52 * k; }
   g.font = '28px UI'; g.fillStyle = light; g.fillText(`Bhagavad Gita ${me.at} · Annie Besant, 1922`, M, H - 56);
   g.textAlign = 'right'; g.fillText('gita-learner.chandralanka.com', W - M, H - 56);
@@ -405,7 +408,7 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.9', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.10', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });
