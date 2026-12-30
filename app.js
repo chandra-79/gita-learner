@@ -11,11 +11,23 @@ const today = () => { const d = new Date(); return Math.floor((d - d.getTimezone
 // Everything a reader keeps lives in this one record, on their device only.
 const load = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) ?? or; } catch { return or; } };
 const isNew = !['gita', 'gita_welcomed', 'gita_history'].some(k => load(k, null));
-let me = load('gita', null) ?? firstTime();
+let me = mended(load('gita', null));
+// What is damaged in the record is left out, so the rest still opens.
+function mended(d) {
+  const bag = v => !!v && typeof v === 'object' && !Array.isArray(v), num = Number.isFinite, usual = firstTime();
+  if (!bag(d)) return usual;
+  const fits = { lang: v => !!LANGS[v], script: v => !!SCRIPTS[v], second: v => v === '' || !!SCRIPTS[v], size: v => num(v) && v >= .8 && v <= 1.6, at: v => typeof v === 'string', saved: Array.isArray, notes: bag, learn: bag, read: bag, days: bag, seen: Array.isArray, row: v => num(v?.n) && num(v?.last), best: num, open: bag, want: bag, rate: num };
+  for (const k in fits) if (d[k] !== undefined && !fits[k](d[k])) delete d[k];
+  for (const k of ['saved', 'notes', 'learn', 'read']) if (usual[k] !== undefined) d[k] ??= usual[k];
+  for (const [k, l] of Object.entries(d.learn)) if (!GAPS[l?.box] || !num(l.due)) delete d.learn[k];
+  for (const [k, n] of Object.entries(d.notes)) if (typeof n !== 'string') delete d.notes[k];
+  if (d.seen) d.seen = d.seen.filter(Array.isArray);
+  return { ...usual, ...d };
+}
 function firstTime() {
   const lang = (navigator.languages ?? ['en']).map(l => l.slice(0, 2)).find(l => LANGS[l]) ?? 'en';
   const was = k => k.replace('_', '.'), notes = Object.entries(load('gita_notes', {})).map(([k, v]) => [was(k), v]); // from the earlier version
-  return { lang, script: lang === 'en' ? 'devanagari' : LANGS[lang][1], second: lang === 'en' ? 'roman' : '', look: 'night', size: 1, at: '1.1', saved: load('gita_bookmarks', []).map(was), notes: Object.fromEntries(notes), learn: {} };
+  return { lang, script: lang === 'en' ? 'devanagari' : LANGS[lang][1], second: lang === 'en' ? 'roman' : '', look: 'night', size: 1, at: '1.1', saved: [].concat(load('gita_bookmarks', [])).map(was), notes: Object.fromEntries(notes), learn: {} };
 }
 // Reading progress and days in a row, also brought over from the earlier version. "row" is { n: days, last: day number }.
 me.read ??= Object.fromEntries(Object.keys(load('gita_progress', {})).map(k => [k.replace('_', '.'), 1]));
@@ -392,7 +404,7 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.7', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.8', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });
@@ -569,8 +581,10 @@ window.speechSynthesis?.addEventListener?.('voiceschanged', () => { if (sheet.cl
 dress();
 try {
   const got = await getJSON('data/text.json'); got.verses.forEach((v, i) => index.set(ref(v), i));
-  if (!SCRIPTS[me.script]) me.script = 'devanagari';
-  if (me.want) { Object.assign(me, me.want); delete me.want; }
+  const real = k => index.has(k);
+  me.saved = me.saved.filter(real); me.seen = me.seen.filter(([k]) => real(k)); if (!real(me.at)) me.at = '1.1';
+  for (const o of [me.learn, me.read]) for (const k in o) if (!real(k)) delete o[k];
+  if (me.want) { Object.assign(me, me.want); delete me.want; if (!SCRIPTS[me.script]) me.script = 'devanagari'; if (!SCRIPTS[me.second]) me.second = ''; }
   const asked = { script: me.script, second: me.second }; let missing;
   try { await needScript(me.script); } catch { me.script = 'devanagari'; missing = 1; }
   try { await needScript(me.second); } catch { me.second = ''; missing = 1; }
