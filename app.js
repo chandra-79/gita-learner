@@ -408,7 +408,7 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.13', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.14', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });
@@ -573,16 +573,17 @@ main.addEventListener('touchend', e => { if (x0 === undefined) return; const dx 
 addEventListener('hashchange', route);
 // Another tab saved something: take it over, so that this tab does not write its older copy back.
 let behind = false;
-addEventListener('storage', e => {
-  if (e.key !== 'gita' || !e.newValue) return;
-  try { const d = JSON.parse(e.newValue); for (const k of ['read', 'saved', 'notes', 'learn', 'days', 'seen', 'row', 'best']) if (d[k] !== undefined) me[k] = d[k]; behind = true; } catch {}
-});
+const takeOver = raw => { if (raw) try { const d = JSON.parse(raw); for (const k of ['read', 'saved', 'notes', 'learn', 'days', 'seen', 'row', 'best']) if (d[k] !== undefined) me[k] = d[k]; behind = true; } catch {} };
+addEventListener('storage', e => { if (e.key === 'gita') takeOver(e.newValue); });
+// A page that the browser kept and brought back was asleep meanwhile, and missed what others saved.
+addEventListener('pageshow', e => { if (e.persisted) { try { takeOver(localStorage.getItem('gita')); } catch {} catchUp(); } });
 // Light or dark chosen on another chandralanka.com page, while this one stayed open, holds here too.
 { const shared = () => /(?:^|; )mode=(dark|light)/.exec(document.cookie)?.[1]; let known = shared();
   const follow = () => { const c = shared(); if (document.hidden || c === known) return; known = c; const pick = c === 'light' ? 'day' : 'night'; if (!c || pick === me.look) return; me.look = pick; keep(); dress(); };
   addEventListener('pageshow', follow); document.addEventListener('visibilitychange', follow); }
 let drawnOn = today(); // an app left open overnight shows the new day when someone comes back
-document.addEventListener('visibilitychange', () => { if (!document.hidden && text) { if (drawnOn !== today()) { drawnOn = today(); behind = true; } if ($('main [data-do=read]')) watch(me.at); } if (!document.hidden && behind && !sheet.open && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) { behind = false; route(); } });
+const catchUp = () => { if (!document.hidden && behind && !sheet.open && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) { behind = false; route(); } };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && text) { if (drawnOn !== today()) { drawnOn = today(); behind = true; } if ($('main [data-do=read]')) watch(me.at); } catchUp(); });
 addEventListener('offline', () => say(t('offline'), 6000));
 window.speechSynthesis?.addEventListener?.('voiceschanged', () => { if (sheet.classList.contains('wide') && voice() && !sheet.querySelector('[data-set=rate]')) { const y = sheet.scrollTop, on = document.activeElement?.dataset; settings(); sheet.scrollTop = y; (on?.set || on?.do) && sheet.querySelector(on.set ? `[data-set=${on.set}]` : `[data-do=${on.do}]`)?.focus({ preventScroll: true }); } if (text && !$('[data-do=listen]') && !sheet.open && document.activeElement === document.body) route(); });
 
