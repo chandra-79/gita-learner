@@ -342,14 +342,72 @@ const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, 
 let hay, shut, mine, asked = '';
 // The digits of every script as 0 to 9. Each script's digits stand together, and its nought comes first.
 const digits = s => s.replace(/\p{Nd}/gu, d => { let c = d.codePointAt(0), n = 0; while (n < 9 && /\p{Nd}/u.test(String.fromCodePoint(c - 1))) { c--; n++; } return n; });
+const NUMBERS = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
 // "2.47", "2,47", "BG 2:47", "chapter 2 verse 47", "2.47-48", "chapter 2". Null when it is not a place.
 function place(q) {
-  const m = /^(?:(?:bhagavad[ -]?)?gita|bg)?[ .,]*(chapter|adhyaya|ch|c)?[ .]*(\d+)(?:[ .:,|/-]*(?:verses?|shlokas?|slokas?|vs?)?[ .:]*(\d+)(?: ?(?:-|–|to) ?(?:\d+[.:])?(\d+))?)?[ .]*$/i.exec(digits(q));
-  if (!m || (!m[1] && !m[3])) return null;
+  const m = /^(?:(?:bhagavad[ -]?)?gita|bg)?[ .,]*(chapter|adhyaya|ch|c)?[ .]*(\d+)(?:[ .:,|/-]*(?:verses?|shlokas?|slokas?|vs?)?[ .:]*(\d+)(?: ?(?:-|–|to) ?(?:\d+[.:])?(\d+))?)?[ .]*$/i.exec(digits(q).replace(/\b(chapter|adhyaya|ch|verse)s? ([a-z]+)/gi, (all, a, n) => (n = NUMBERS.indexOf(n.toLowerCase())) < 0 ? all : `${a} ${n + 1}`));
+  if (!m || !+m[2]) return null;
+  if (!m[1] && !m[3] && +m[2] > 18) return null;
   const all = text.verses.map(ref).filter(k => k.startsWith(`${+m[2]}.`));
   return m[3] ? all.filter(k => { const v = +k.split('.')[1]; return v >= +m[3] && v <= Math.max(+m[3], +(m[4] || 0)); }) : all;
 }
 const SMALL = new Set('a an the of to in on and or is are was be not no for with by from that this what how does do can cannot who about verse verses where when'.split(' '));
+// Another spelling of the same Sanskrit: "vishwaroop", "yagya", "ashwattha", "kaala".
+const loose = s => s.replace(/w/g, 'v').replace(/oo/g, 'u').replace(/ee/g, 'i').replace(/aa/g, 'a').replace(/gy/g, 'jn').replace(/th/g, 't');
+// Words people look for that this old translation doesn't use, and what it says instead.
+const INSTEAD = new Map(`detach nonattach non-attach:unattach|without attachment|dispassion|relinquish|renounc
+reincarnat rebirth afterlife:birth|reborn|born again|worn-out
+stress worr anxi depress sad:anxiet|despond|deject|griev|grief|sorrow|sadness
+charit donat generous:gift|alms
+universal cosmic:divine|universe|world
+cloth dress:garment|cloth
+nonviolen non-violen violen:harmless|injur
+money rich:wealth|riches|gold
+hanuman monkey:an ape
+happ joy:happ|joy|bliss|pleasure|delight
+sorrow suffer:sorrow|pain|grief|griev
+work job career:work|action
+reward result outcome expect:fruit
+jealous:envy
+ego arrogan pride:egois|pride|arrogan|conceit
+patien toleran:forgiv|endure
+focus concentrat attent:concentrat|one-pointed|fixed|intent
+laz procrast:sloth|indolen|slothful|procrast
+control:control|restrain|curb|subdu|master
+murder kill die dead dying:slay|slain|kill|dead|dying|die|death|perish
+cut:cleave|cleav
+salvation enlighten freedom free:liberat|freed|nirvana|illumin
+sex celiba:brahmachar|continence|lust
+fate destin:ordain|fated|nature
+brav hero:prowess|courage|valiant|hero|brave
+afraid scar:fear
+honest:truth|uprightness|straightforward
+kind:compassion|gentle|friendly|harmless
+honor respect:honour|respect|reveren
+color:colour
+labor:labour
+favor:favour
+hopeless despair:despond|despair|deject
+parent:father|mother
+ill disease:sick
+sea:ocean
+star:asterism
+pray:pray|worship|ador
+posture asana sit:seat|sit
+avatar incarnat:born|birth
+decline:decay
+never:not|never|nor
+charioteer:chariot
+relative:kinsm|relative|kindred
+mistake sin:sin|evil|error
+quiet silen:silen|quiet|tranquil|seren
+balance balanced equal:balanced|equal|equilibrium|same
+greed:greed|covet
+leader:best|leader|great man
+teach teacher:teach|guru
+diet vegetarian:food|foods`.split('\n').flatMap(l => { const [from, to] = l.split(':'); return from.split(' ').map(w => [plain(w), to.split('|').map(plain)]); }));
+// The word itself and what stands for it. "worried" and "worries" find "worr".
+const meant = w => { for (let n = w.length; n > 1; n--) { const to = INSTEAD.get(w.slice(0, n)); if (to && (n > 3 || w.length - n < 2)) return [w, ...to]; } return [w]; };
 function searchView() {
   page(cOf(me.at), 'slim', '<span></span>', `<h1>${t('search')}</h1>`, `<input type="search" aria-label="${t('search')}" placeholder="${t('find')}" value="${esc(asked)}" autocomplete="off"><div id="found"></div>`);
   find(asked);
@@ -373,11 +431,20 @@ async function find(q) {
   const words = q.split(/[^\p{L}\p{M}\p{N}]+/u).filter(w => w && !SMALL.has(w.toLowerCase()));
   if (!hits.length && p.length > 6) { const c = close(p), o = close(q); hits = look(i => shut[i].includes(c) || mine.shut[i].includes(o)); } // karmanye vadhikaraste is one word there
   if (!hits.length && words.length) { first = plain(words[0]); hits = look(i => words.every(w => { const x = plain(w); return x.length > 3 ? hay[i].includes(x) || own(i).includes(w) : starts(hay[i], x) >= 0 || own(i).includes(w); })); }
+  let near = null;
+  if (!hits.length && p.length > 3) { const h = loose(p); if (h !== p || /t/.test(h)) hits = look(i => loose(hay[i]).includes(h)); }
+  if (!hits.length && words.length) {
+    // The same thing in other words, or else the verses that hold the most of what was asked.
+    const ways = words.map(w => meant(plain(w))), held = i => ways.map(all => all.find(w => starts(hay[i], w) >= 0)).filter(Boolean);
+    near = hay.map((_, i) => held(i));
+    const most = Math.max(...near.map(h => h.length));
+    if (most) hits = look(i => near[i].length === most);
+  }
   // A word that begins so comes before one that only holds it: "eat" before "great".
-  if (/^[a-z]/.test(first)) hits = [...hits.filter(i => starts(hay[i], first) >= 0), ...hits.filter(i => starts(hay[i], first) < 0)];
+  if (!near && /^[a-z]/.test(first)) hits = [...hits.filter(i => starts(hay[i], first) >= 0), ...hits.filter(i => starts(hay[i], first) < 0)];
   if (asked.trim().normalize() !== q || !$('#found')) return;
   const row = i => {
-    const v = text.verses[i], en = v.en.filter(l => l[0] !== '@').join(' '), s = plain(en), at = starts(s, first) >= 0 ? starts(s, first) : s.indexOf(first), from = Math.max(0, at - 50);
+    const v = text.verses[i], en = v.en.filter(l => l[0] !== '@').join(' '), s = plain(en), it = near?.[i][0] ?? first, at = starts(s, it) >= 0 ? starts(s, it) : s.indexOf(it), from = Math.max(0, at - 50);
     return `<li><a class="row" href="#${ref(v)}"><b>${ref(v)}</b><span><i lang="${tag(me.script)}" dir="ltr">${esc(lines(i, me.script).find(l => l[0] !== '@'))}</i><small lang="en" dir="ltr">${from ? '…' : ''}${esc(en.slice(from, from + 130))}${from + 130 < en.length ? '…' : ''}</small></span></a></li>`;
   };
   const some = from => hits.slice(from, from + 60).map(row).join('');
@@ -438,7 +505,7 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.19', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.20', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });

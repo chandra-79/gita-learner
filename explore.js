@@ -24,6 +24,8 @@ export function beat(line) {
 export const isLong = ls => beat(ls.findLast(l => l[0] !== '@'))[0].length > 9;
 
 const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/sh/g, 's').replace(/ch/g, 'c');
+const loose = s => plain(s).replace(/w/g, 'v').replace(/oo/g, 'u').replace(/ee/g, 'i').replace(/aa/g, 'a').replace(/gy/g, 'jn').replace(/th/g, 't'); // "yagya", "vishwaroop"
+const means = (x, p) => x[1].some(g => ` ${plain(g).replace(/[^a-z]+/g, ' ')} `.includes(` ${p} `)); // "war" before "afterwards"
 export const CARDS = [['wordbook', 4], ['names', 10], ['people', 1], ['teachers', 13], ['echo', 15], ['rhythm', 9], ['poem', 11], ['story', 18]]; // page, picture
 
 export function explore({ t, esc, inner, page, back, rowOf, get, me, verses, roman, name, tag, more }) {
@@ -44,7 +46,7 @@ export function explore({ t, esc, inner, page, back, rowOf, get, me, verses, rom
     async wordbook() {
       const all = Object.entries(await get('words')), total = all.reduce((n, [, x]) => n + x[3], 0), top = [...all].sort((a, b) => b[1][3] - a[1][3]).slice(0, 100);
       inner(t('wordbook'), `<input type="search" data-words aria-label="${t('find')}" placeholder="${t('find')}" value="${esc(asked)}" autocomplete="off">${en(`<p>The Gita has ${all.length.toLocaleString('en')} different word forms. These 100 come most often, and they make up ${Math.round(top.reduce((n, [, x]) => n + x[3], 0) / total * 100)} of every 100 words you recite. Learn them first.</p>`)}<div class="words" lang="en" dir="ltr"></div>`, 4);
-      const fill = q => { const p = plain(q.trim()), hit = !p ? top : all.filter(([w, x]) => plain(w).includes(p) || x[0].includes(q.trim()) || (p.length > 2 && x[1].some(g => g.toLowerCase().includes(q.trim().toLowerCase())))).sort((a, b) => plain(b[0]).startsWith(p) - plain(a[0]).startsWith(p) || b[1][3] - a[1][3]).slice(0, 100); asked = q; const box = document.querySelector('.words'); if (box) box.innerHTML = hit.map(([w, x]) => word(w, x)).join('') || `<p class="soft">${t('nothing')}</p>`; };
+      const fill = q => { const p = plain(q.trim()), l = loose(q.trim()); let hit = !p ? top : all.filter(([w, x]) => plain(w).includes(p) || x[0].includes(q.trim()) || (p.length > 2 && x[1].some(g => g.toLowerCase().includes(q.trim().toLowerCase())))).sort((a, b) => plain(b[0]).startsWith(p) - plain(a[0]).startsWith(p) || means(b[1], p) - means(a[1], p) || b[1][3] - a[1][3]).slice(0, 100); if (!hit.length && /[a-z]/.test(l)) hit = all.filter(([w]) => loose(w).includes(l)).slice(0, 100); asked = q; const box = document.querySelector('.words'); if (box) box.innerHTML = hit.map(([w, x]) => word(w, x)).join('') || `<p class="soft">${t('nothing')}</p>`; };
       PAGE.wordbook.find = fill; fill(asked);
     },
     async word(w) {
