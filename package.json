@@ -1,6 +1,6 @@
 {
   "name": "gita-learner",
-  "version": "3.2.17",
+  "version": "3.2.18",
   "description": "Read, recite and remember the Bhagavad Gita",
   "type": "module",
   "scripts": {

@@ -376,10 +376,20 @@ async function find(q) {
   // A word that begins so comes before one that only holds it: "eat" before "great".
   if (/^[a-z]/.test(first)) hits = [...hits.filter(i => starts(hay[i], first) >= 0), ...hits.filter(i => starts(hay[i], first) < 0)];
   if (asked.trim().normalize() !== q || !$('#found')) return;
-  box.innerHTML = hits.length ? `<p class="soft small">${hits.length}</p><ul class="list">${hits.slice(0, 60).map(i => {
+  const row = i => {
     const v = text.verses[i], en = v.en.filter(l => l[0] !== '@').join(' '), s = plain(en), at = starts(s, first) >= 0 ? starts(s, first) : s.indexOf(first), from = Math.max(0, at - 50);
     return `<li><a class="row" href="#${ref(v)}"><b>${ref(v)}</b><span><i lang="${tag(me.script)}" dir="ltr">${esc(lines(i, me.script).find(l => l[0] !== '@'))}</i><small lang="en" dir="ltr">${from ? '…' : ''}${esc(en.slice(from, from + 130))}${from + 130 < en.length ? '…' : ''}</small></span></a></li>`;
-  }).join('')}</ul>` : `<p class="soft">${t('nothing')}</p>`;
+  };
+  const some = from => hits.slice(from, from + 60).map(row).join('');
+  box.innerHTML = hits.length ? `<p class="soft small">${hits.length}</p><ul class="list">${some(0)}</ul>` : `<p class="soft">${t('nothing')}</p>`;
+  // The rest of a long list comes as its end comes near.
+  const list = $('#found ul');
+  if (hits.length > 60) new IntersectionObserver(([e], eye) => {
+    if (!list.isConnected) return eye.disconnect();
+    if (!e.isIntersecting) return;
+    eye.disconnect(); list.insertAdjacentHTML('beforeend', some(list.children.length));
+    if (list.children.length < hits.length) eye.observe(list.lastElementChild);
+  }, { rootMargin: '600px' }).observe(list.lastElementChild);
 }
 function aboutView() {
   inner(t('about'), `<div class="prose" lang="en" dir="ltr">
@@ -428,7 +438,7 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.17', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.18', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });
