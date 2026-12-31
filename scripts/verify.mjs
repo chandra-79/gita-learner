@@ -17,6 +17,7 @@ for (const v of verses) {
 }
 for (const s of Object.keys(SCRIPTS)) if (s !== 'devanagari') {
   const d = JSON.parse(read(`data/script-${s}.json`));
+  if (d.verses.flat().some(l => /[~.]|(॥|\|\|) *(॥|\|\|)/.test(l))) fail(`${s}: a sign that belongs to the conversion was left in a verse`);
   if (d.names.length !== 18 || d.verses.length !== 701 || d.verses.some((ls, i) => ls.length !== verses[i].sa.length || ls.some(l => !l.trim() || /[\u0900-\u0963]/.test(l)))) fail(`script ${s} does not match the verses`);
 }
 for (let c = 1; c <= 18; c++) {

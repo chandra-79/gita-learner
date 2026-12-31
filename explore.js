@@ -12,7 +12,7 @@ export function beat(line) {
   }
   let from = 0;
   found.forEach(([, end, long], k) => {
-    const last = k === found.length - 1, gap = s.slice(end, last ? s.length : found[k + 1][0]), sounds = [...gap.matchAll(/[kgcjṭḍtdpb]h|[^\s'~ṃḥ-]/g)], mark = gap.search(/[ṃḥ]/);
+    const last = k === found.length - 1, gap = s.slice(end, last ? s.length : found[k + 1][0]), sounds = [...gap.matchAll(/m̐l|[kgcjṭḍtdpb]h|[^\s'ṃḥ-]/g)], mark = gap.search(/[ṃḥ]/);
     let cut = last ? s.length : gap[0] === ' ' ? end : mark >= 0 ? end + mark + 1 : sounds.length > 1 ? end + sounds[0].index + sounds[0][0].length : end;
     while (s[cut] === ' ') cut++;
     all.push({ t: s.slice(from, cut), heavy: long || mark >= 0 || sounds.length > (last ? 0 : 1) }); from = cut;

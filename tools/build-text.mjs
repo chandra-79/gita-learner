@@ -21,7 +21,7 @@ const NAMES = [['अर्जुनविषादयोगः', 'Arjuna’s des
 const SPEAKER = { '6.33': 'Arjuna said', '11.32': 'The Blessed Lord said' }; // missing from the English transcription
 const rows = Object.entries(src).map(([id, v]) => {
   const [c, n] = id.split('.').map(Number);
-  let sa = [...(v.ssp ? ['@' + v.ssp] : []), ...v.lines.map(l => l.replace(/[\u200c\u200d]/g, '').trim())];
+  let sa = [...(v.ssp ? ['@' + v.ssp] : []), ...v.lines.map(l => l.replace(/[\u200c\u200d]/g, '').replace(/॥ ॥$/, '॥').trim())];
   for (const [was, now] of FIX[id] ?? []) {
     if (sa.join('\n').split(was).length !== 2) throw new Error(`${id}: "${was}" is not there exactly once`);
     sa = sa.map(l => l.replace(was, now));
@@ -46,7 +46,8 @@ const anusvara = (s, base) => { // homorganic nasal before a stop is written wit
 const HABIT = {
   telugu: s => anusvara(s, 0x0c00), kannada: s => anusvara(s, 0x0c80), gujarati: s => anusvara(s, 0x0a80),
   malayalam: s => s.replace(/ര്(?=[ക-ഹ])(?!യ)/g, 'ർ').replace(/മ്(?=\s|$)/g, 'ം').replace(/ന്(?=\s|$)/g, 'ൻ'),
-  tamil: s => s.replace(/ம்²/g, 'ம்').replace(/\.\.$/, '॥').replace(/\.$/, '।'),
+  roman: s => s.replace(/~(?=l)/g, 'm̐'),
+  tamil: s => s.replace(/ம்²/g, 'ம்').replace(/ம்³(?=ல்ல)/g, 'ம்').replace(/\.\.$/, '॥').replace(/\.$/, '।'),
   bengali: s => s.replace(/(?<=[ক-হা-ৌৰৱঅ-ঔ])য/g, 'য়').replace(/ত্(?=[সকপ\s]|$)/g, 'ৎ'),
   odia: s => s.replace(/ଵ/g, 'ୱ').replace(/(?<=[କ-ହା-ୌ୍ଅ-ଔୱ])ଯ/g, 'ୟ'),
   gurmukhi: s => s.replace(/ऽ/g, '’').replace(/ृ/g, '੍ਰਿ').replace(/ॄ/g, '੍ਰੀ').replace(/ऋ/g, 'ਰਿ').replace(/(\u0a36|\u0a38\u0a3c)\u0a3c*/g, '\u0a36'),
