@@ -505,7 +505,7 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.20', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.21', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });
