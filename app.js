@@ -408,6 +408,9 @@ teach teacher:teach|guru
 diet vegetarian:food|foods`.split('\n').flatMap(l => { const [from, to] = l.split(':'); return from.split(' ').map(w => [plain(w), to.split('|').map(plain)]); }));
 // The word itself and what stands for it. "worried" and "worries" find "worr".
 const meant = w => { for (let n = w.length; n > 1; n--) { const to = INSTEAD.get(w.slice(0, n)); if (to && (n > 3 || w.length - n < 2)) return [w, ...to]; } return [w]; };
+// The known word that a misspelled one stands for: one letter too many, missing, swapped or wrong, two in a long word.
+function nearest(w, known) { const most = w.length > 7 ? 2 : w.length > 3 ? 1 : 0; let best = w, least = most + 1; for (const k of known) { if (k.length < 4 || k[0] !== w[0] || Math.abs(k.length - w.length) > most) continue; let before = [], last = Array.from({ length: k.length + 1 }, (_, i) => i); for (let i = 1; i <= w.length; i++) { const now = [i]; for (let j = 1; j <= k.length; j++) now[j] = Math.min(last[j] + 1, now[j - 1] + 1, last[j - 1] + (w[i - 1] === k[j - 1] ? 0 : 1), i > 1 && j > 1 && w[i - 1] === k[j - 2] && w[i - 2] === k[j - 1] ? before[j - 2] + 1 : 9); [before, last] = [last, now]; } if (last[k.length] < least) [best, least] = [k, last[k.length]]; } return best; }
+let vocab;
 function searchView() {
   page(cOf(me.at), 'slim', '<span></span>', `<h1>${t('search')}</h1>`, `<input type="search" aria-label="${t('search')}" placeholder="${t('find')}" value="${esc(asked)}" autocomplete="off"><div id="found"></div>`);
   find(asked);
@@ -435,7 +438,9 @@ async function find(q) {
   if (!hits.length && p.length > 3) { const h = loose(p); if (h !== p || /t/.test(h)) hits = look(i => loose(hay[i]).includes(h)); }
   if (!hits.length && words.length) {
     // The same thing in other words, or else the verses that hold the most of what was asked.
-    const ways = words.map(w => meant(plain(w))), held = i => ways.map(all => all.find(w => starts(hay[i], w) >= 0)).filter(Boolean);
+    if (!vocab) { const often = new Map(); for (const h of hay) for (const w of h.split(/[^a-z]+/)) often.set(w, (often.get(w) ?? 0) + 1); vocab = [...[...often].sort((a, b) => b[1] - a[1]).map(([w]) => w), ...INSTEAD.keys()]; }
+    const known = w => meant(w).some(x => hay.some(h => starts(h, x) >= 0)), right = w => known(w) || !/^[a-z]+$/.test(w) ? w : nearest(w, vocab);
+    const ways = words.map(w => meant(right(plain(w)))), held = i => ways.map(all => all.find(w => starts(hay[i], w) >= 0)).filter(Boolean);
     near = hay.map((_, i) => held(i));
     const most = Math.max(...near.map(h => h.length));
     if (most) hits = look(i => near[i].length === most);
@@ -505,7 +510,7 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.21', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.22', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });
