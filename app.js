@@ -339,25 +339,45 @@ const saveAs = (blob, file) => { const a = Object.assign(document.createElement(
 
 // Searching ignores accents, and "sh" counts as "s", so "Kurukshetra", "kuruksetra" and "kurukṣetra" find the same verses.
 const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/sh/g, 's').replace(/ch/g, 'c');
-let hay, asked = '';
+let hay, shut, mine, asked = '';
+// The digits of every script as 0 to 9. Each script's digits stand together, and its nought comes first.
+const digits = s => s.replace(/\p{Nd}/gu, d => { let c = d.codePointAt(0), n = 0; while (n < 9 && /\p{Nd}/u.test(String.fromCodePoint(c - 1))) { c--; n++; } return n; });
+// "2.47", "2,47", "BG 2:47", "chapter 2 verse 47", "2.47-48", "chapter 2". Null when it is not a place.
+function place(q) {
+  const m = /^(?:(?:bhagavad[ -]?)?gita|bg)?[ .,]*(chapter|adhyaya|ch|c)?[ .]*(\d+)(?:[ .:,|/-]*(?:verses?|shlokas?|slokas?|vs?)?[ .:]*(\d+)(?: ?(?:-|–|to) ?(?:\d+[.:])?(\d+))?)?[ .]*$/i.exec(digits(q));
+  if (!m || (!m[1] && !m[3])) return null;
+  const all = text.verses.map(ref).filter(k => k.startsWith(`${+m[2]}.`));
+  return m[3] ? all.filter(k => { const v = +k.split('.')[1]; return v >= +m[3] && v <= Math.max(+m[3], +(m[4] || 0)); }) : all;
+}
+const SMALL = new Set('a an the of to in on and or is are was be not no for with by from that this what how does do can cannot who about verse verses where when'.split(' '));
 function searchView() {
   page(cOf(me.at), 'slim', '<span></span>', `<h1>${t('search')}</h1>`, `<input type="search" aria-label="${t('search')}" placeholder="${t('find')}" value="${esc(asked)}" autocomplete="off"><div id="found"></div>`);
   find(asked);
 }
 async function find(q) {
-  asked = q; q = q.trim();
-  const box = $('#found'), m = /^(\d+)[.:\s](\d+)$/.exec(q);
+  asked = q; q = q.trim().normalize();
+  const box = $('#found');
   if (!q) { box.innerHTML = me.saved.length ? `<h2>${t('saved')}</h2><ul class="list">${me.saved.filter(k => index.has(k)).map(k => rowOf(k)).join('')}</ul>` : ''; return; }
-  if (m) { const id = `${+m[1]}.${+m[2]}`; box.innerHTML = index.has(id) ? `<ul class="list">${rowOf(id)}</ul>` : `<p class="soft">${t('nothing')}</p>`; return; }
+  const at = place(q);
+  if (at) { box.innerHTML = at.length ? `<ul class="list">${at.map(k => rowOf(k)).join('')}</ul>` : `<p class="soft">${t('nothing')}</p>`; return; }
   await needScript('roman');
-  hay ??= text.verses.map((v, i) => plain([...v.sa, ...lines(i, 'roman'), ...v.en].join(' ')));
-  let p = plain(q);
-  const look = () => text.verses.map((v, i) => i).filter(i => hay[i].includes(p) || (me.script !== 'devanagari' && lines(i, me.script).join(' ').includes(q)));
-  let hits = look();
-  if (!hits.length && /^[a-z]{5,}$/.test(p)) { p = p.replace(/[aeiou]+$/, ''); hits = look(); } // Kurukshetra is kurukṣetre in the verse
-  if (asked.trim() !== q || !$('#found')) return;
+  const close = x => x.replace(/[^\p{L}\p{M}]/gu, '');
+  hay ??= text.verses.map((v, i) => plain([...v.sa, ...lines(i, 'roman'), ...v.en].join(' '))); shut ??= hay.map(close);
+  if (mine?.script !== me.script) { const all = me.script === 'devanagari' ? hay.map(() => '') : text.verses.map((v, i) => lines(i, me.script).join(' ')); mine = { script: me.script, all, shut: all.map(close) }; }
+  let p = plain(q), first = p;
+  const own = i => mine.all[i], look = fits => text.verses.map((v, i) => i).filter(fits);
+  const starts = (h, w) => { for (let n = h.indexOf(w); n >= 0; n = h.indexOf(w, n + 1)) if (!n || !/[a-z]/.test(h[n - 1])) return n; return -1; };
+  const whole = () => look(i => hay[i].includes(p) || own(i).includes(q));
+  let hits = whole();
+  if (!hits.length && /^[a-z]{5,}$/.test(p)) { p = first = p.replace(/[aeiou]+$/, ''); hits = whole(); } // Kurukshetra is kurukṣetre in the verse
+  const words = q.split(/[^\p{L}\p{M}\p{N}]+/u).filter(w => w && !SMALL.has(w.toLowerCase()));
+  if (!hits.length && p.length > 6) { const c = close(p), o = close(q); hits = look(i => shut[i].includes(c) || mine.shut[i].includes(o)); } // karmanye vadhikaraste is one word there
+  if (!hits.length && words.length) { first = plain(words[0]); hits = look(i => words.every(w => { const x = plain(w); return x.length > 3 ? hay[i].includes(x) || own(i).includes(w) : starts(hay[i], x) >= 0 || own(i).includes(w); })); }
+  // A word that begins so comes before one that only holds it: "eat" before "great".
+  if (/^[a-z]/.test(first)) hits = [...hits.filter(i => starts(hay[i], first) >= 0), ...hits.filter(i => starts(hay[i], first) < 0)];
+  if (asked.trim().normalize() !== q || !$('#found')) return;
   box.innerHTML = hits.length ? `<p class="soft small">${hits.length}</p><ul class="list">${hits.slice(0, 60).map(i => {
-    const v = text.verses[i], en = v.en.filter(l => l[0] !== '@').join(' '), at = plain(en).indexOf(p), from = Math.max(0, at - 50);
+    const v = text.verses[i], en = v.en.filter(l => l[0] !== '@').join(' '), s = plain(en), at = starts(s, first) >= 0 ? starts(s, first) : s.indexOf(first), from = Math.max(0, at - 50);
     return `<li><a class="row" href="#${ref(v)}"><b>${ref(v)}</b><span><i lang="${tag(me.script)}" dir="ltr">${esc(lines(i, me.script).find(l => l[0] !== '@'))}</i><small lang="en" dir="ltr">${from ? '…' : ''}${esc(en.slice(from, from + 130))}${from + 130 < en.length ? '…' : ''}</small></span></a></li>`;
   }).join('')}</ul>` : `<p class="soft">${t('nothing')}</p>`;
 }
@@ -408,7 +428,7 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.16', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.17', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });
