@@ -184,6 +184,8 @@ dialog input[type=range] { width: 100%; accent-color: var(--mark); min-height: 4
   .body .sa { --fs: 34px; } .body .sa[lang=sa-Latn] { --fs: 27px; } .body .sa:is([lang=sa-Telu], [lang=sa-Knda], [lang=sa-Mlym], [lang=sa-Taml]) { --fs: 28px; } .body .en { font-size: calc(22px * var(--size)); }
   dialog { margin: auto; border-radius: 22px; } dialog.wide { width: min(880px, 100%); } .wide .sets { grid-template-columns: 1fr 1fr; } #say { bottom: 30px; }
 }
+@media screen and (min-width: 900px) and (max-width: 1239px) { .gallery, .plans.gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); } } /* The picture beside it leaves room for two */
+@media (max-width: 350px) { .gallery:not(.plans) a { aspect-ratio: 5 / 8; } .gallery:not(.plans) i { font-size: 17px; } }
 @media (min-width: 1180px) { .grow { grid-template-columns: 1.15fr 1fr; } }
 
 /* Motion. Nothing moves for readers who ask for less. */
