@@ -438,7 +438,7 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.18', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.19', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });
@@ -497,9 +497,10 @@ function eraseNow() {
 function bringBack(d) { // a copy from this version, or an Export file from the earlier one
   if (!d || typeof d !== 'object' || !['saved', 'bookmarks', 'notes', 'learn', 'read', 'progress'].some(k => d[k] && typeof d[k] === 'object')) throw new Error('not a copy');
   const good = k => index.has(k), was = k => String(k).replace('_', '.');
+  const isNew = !me.saved.length && ![me.notes, me.learn].some(o => Object.keys(o).length) && Object.keys(me.read).length < 4; // a phone that hardly knows anyone yet
   me.saved = [...new Set([...me.saved, ...(d.saved ?? d.bookmarks ?? []).map(was).filter(good)])];
-  for (const [k, n] of Object.entries(d.notes ?? {})) if (good(was(k)) && typeof n === 'string' && !me.notes[was(k)]) me.notes[was(k)] = n;
-  for (const [k, l] of Object.entries(d.learn ?? {})) if (good(k) && GAPS[l?.box] && Number.isFinite(l.due) && !me.learn[k]) me.learn[k] = { box: l.box, due: l.due };
+  for (const [k, n] of Object.entries(d.notes ?? {})) if (good(was(k)) && typeof n === 'string') { const o = me.notes[was(k)]; if (!o?.includes(n.trim())) me.notes[was(k)] = !o || n.includes(o.trim()) ? n : `${o}\n${n}`; } // two different notes are both kept
+  for (const [k, l] of Object.entries(d.learn ?? {})) if (good(k) && GAPS[l?.box] && Number.isFinite(l.due) && !(me.learn[k]?.box >= l.box)) me.learn[k] = { box: l.box, due: l.due };
   for (const k of Object.keys(d.read ?? d.progress ?? {})) if (good(was(k))) me.read[was(k)] = 1;
   if (d.row?.last > me.row.last && Number.isInteger(d.row.n)) me.row = { n: d.row.n, last: d.row.last };
   for (const k of Object.keys(d.days ?? {})) if (/^\d+$/.test(k)) me.days[k] = 1;
@@ -507,7 +508,12 @@ function bringBack(d) { // a copy from this version, or an Export file from the 
   if (n > rowNow()) me.row = { n, last: end };
   me.best = Math.max(me.best, me.row.n);
   if (Number.isInteger(d.best)) me.best = Math.max(me.best, d.best);
+  if (Object.hasOwn(PLANS, d.plan ?? '')) me.plan ??= d.plan;
+  const seen = [...me.seen, ...(Array.isArray(d.seen) ? d.seen.filter(x => good(x?.[0]) && Number.isFinite(x[1])) : [])].sort((a, b) => b[1] - a[1]);
+  me.seen = seen.filter(([k], i) => seen.findIndex(([x]) => x === k) === i).slice(0, 50);
+  if (isNew) for (const k of ['at', 'size', 'look', 'still', 'rate', 'open']) { const v = mended({ [k]: d[k] })[k]; if (d[k] !== undefined && v === d[k] && (k !== 'at' || good(v)) && (k !== 'look' || ['auto', 'day', 'night'].includes(v)) && (k !== 'still' || typeof v === 'boolean') && (k !== 'rate' || RATES.includes(v))) me[k] = v; }
   keep();
+  return isNew;
 }
 
 const here = () => { const h = location.hash.slice(1); try { return decodeURIComponent(h); } catch { return h; } }; // a link cut off halfway still opens the app
@@ -578,7 +584,9 @@ document.addEventListener('click', e => {
   else if (b.dataset.grade) grade(current(), +b.dataset.grade);
 });
 document.addEventListener('change', async e => {
-  if (e.target.type === 'file') { try { bringBack(JSON.parse(await e.target.files[0].text())); sheet.close(); route(); say(t('restored')); } catch { say(t('badFile'), 6000); } e.target.value = ''; }
+  if (e.target.type === 'file') { try { const d = JSON.parse(await e.target.files[0].text()), isNew = bringBack(d); sheet.close(); dress(); route();
+    if (isNew && LANGS[d.lang]) for (const k of ['lang', 'script', 'second']) if (k === 'lang' ? me.lang !== d.lang : (SCRIPTS[d[k]] || k === 'second' && d[k] === '') && me[k] !== d[k]) await set(k, d[k]);
+    say(t('restored')); } catch { say(t('badFile'), 6000); } e.target.value = ''; }
   else if (e.target.dataset.set) set(e.target.dataset.set, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
 });
 document.addEventListener('input', e => {
