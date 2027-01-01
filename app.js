@@ -354,6 +354,8 @@ const digits = s => s.replace(/\p{Nd}/gu, d => { let c = d.codePointAt(0), n = 0
 const NUMBERS = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
 // "2.47", "2,47", "BG 2:47", "chapter 2 verse 47", "2.47-48", "chapter 2". Null when it is not a place.
 function place(q) {
+  // "12th chapter" and "verse 47 of chapter 2"
+  q = digits(q).trim().replace(/(\d)(?:st|nd|rd|th)\b/gi, '$1').replace(/^(?:the )?(\d+) chapter$/i, 'chapter $1').replace(/^(?:verses?|shlokas?|slokas?)[ .]+(?=\d+[ .:\/-]\d)/i, '').replace(/^(?:verse|shloka|sloka) (\d+),?(?: (?:of|in|from))? chapter (\d+)$/i, '$2.$1');
   const m = /^(?:(?:bhagavad[ -]?)?gita|bg)?[ .,]*(chapter|adhyaya|ch|c)?[ .]*(\d+)(?:[ .:,|/-]*(?:verses?|shlokas?|slokas?|vs?)?[ .:]*(\d+)(?: ?(?:-|–|to) ?(?:\d+[.:])?(\d+))?)?[ .]*$/i.exec(digits(q).replace(/\b(chapter|adhyaya|ch|verse)s? ([a-z]+)/gi, (all, a, n) => (n = NUMBERS.indexOf(n.toLowerCase())) < 0 ? all : `${a} ${n + 1}`));
   if (!m || !+m[2]) return null;
   if (!m[1] && !m[3] && +m[2] > 18) return null;
@@ -362,7 +364,7 @@ function place(q) {
 }
 const SMALL = new Set('a an the of to in on and or is are was be not no for with by from that this what how does do can cannot who about verse verses where when'.split(' '));
 // Another spelling of the same Sanskrit: "vishwaroop", "yagya", "ashwattha", "kaala".
-const loose = s => s.replace(/w/g, 'v').replace(/oo/g, 'u').replace(/ee/g, 'i').replace(/aa/g, 'a').replace(/gy/g, 'jn').replace(/th/g, 't');
+const loose = s => s.replace(/w/g, 'v').replace(/oo/g, 'u').replace(/ee/g, 'i').replace(/aa/g, 'a').replace(/gy/g, 'jn').replace(/th/g, 't').replace(/mny/g, 'ny');
 // Words people look for that this old translation doesn't use, and what it says instead.
 const INSTEAD = new Map(`detach nonattach non-attach:unattach|without attachment|dispassion|relinquish|renounc
 reincarnat rebirth afterlife:birth|reborn|born again|worn-out
@@ -448,7 +450,7 @@ async function find(q) {
     for (const fits of [i => mine.spelt[i].includes(w), i => one.length > 3 && tight(i).includes(one), i => w.split(' ').every(x => mine.spelt[i].includes(x)), i => w.split(' ').every(x => joined(mine.spelt[i], x.replace(/^(.{3,})ं$/, '$1'))) ]) if (w && !hits.length) hits = look(fits);
   }
   let near = null;
-  if (!hits.length && p.length > 3) { const h = loose(p); if (h !== p || /t/.test(h)) hits = look(i => loose(hay[i]).includes(h)); }
+  if (!hits.length && p.length > 3) { const h = loose(p); if (h !== p || /t|ny/.test(h)) for (const x of [h, h.replace(/m$/, '')]) if (!hits.length) hits = look(i => loose(hay[i]).includes(x)); }
   if (!hits.length && words.length) {
     // The same thing in other words, or else the verses that hold the most of what was asked.
     if (!vocab) { const often = new Map(); for (const h of hay) for (const w of h.split(/[^a-z]+/)) often.set(w, (often.get(w) ?? 0) + 1); vocab = [...[...often].sort((a, b) => b[1] - a[1]).map(([w]) => w), ...INSTEAD.keys()]; }
@@ -523,7 +525,7 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.31', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.32', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });
