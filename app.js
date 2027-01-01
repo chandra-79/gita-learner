@@ -510,7 +510,7 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.25', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.26', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });
@@ -672,6 +672,7 @@ document.addEventListener('keydown', e => {
   // Hindi, Telugu or Russian keyboards have no a to z, so there the place of the key counts.
   const letter = (/^[\u0370-\u1fff]/.test(e.key) && /^Key(.)$/.exec(e.code)?.[1] || e.key).toLowerCase();
   const key = { r: 'read', b: 'save', n: 'note', l: 'listen' }[letter], go = { p: 'today', '?': 'keys' }[letter];
+  if (e.repeat && !e.key.startsWith('Arrow')) return; // held a moment too long is still one press
   if (key) { const b = $(`main [data-do=${key}]`); if (b) { e.preventDefault(); b.click(); } }
   else if (letter === 'a') { me.size = me.size >= 1.6 ? .8 : Math.round((me.size + .2) * 10) / 10; keep(); dress(); }
   else if (letter === 'q') startQuiz(me.lang === 'en' ? 'en' : me.script);
