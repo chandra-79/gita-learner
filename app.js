@@ -16,7 +16,7 @@ let me = mended(load('gita', null));
 function mended(d) {
   const bag = v => !!v && typeof v === 'object' && !Array.isArray(v), num = Number.isFinite, usual = firstTime();
   if (!bag(d)) return usual;
-  const fits = { lang: v => !!LANGS[v], script: v => !!SCRIPTS[v], second: v => v === '' || !!SCRIPTS[v], size: v => num(v) && v >= .8 && v <= 1.6, at: v => typeof v === 'string', saved: Array.isArray, notes: bag, learn: bag, read: bag, days: bag, seen: Array.isArray, row: v => num(v?.n) && num(v?.last), best: num, open: bag, want: bag, rate: num };
+  const fits = { lang: v => Object.hasOwn(LANGS, v), script: v => Object.hasOwn(SCRIPTS, v), second: v => v === '' || Object.hasOwn(SCRIPTS, v), size: v => num(v) && v >= .8 && v <= 1.6, at: v => typeof v === 'string', saved: Array.isArray, notes: bag, learn: bag, read: bag, days: bag, seen: Array.isArray, row: v => num(v?.n) && num(v?.last), best: num, open: bag, want: bag, rate: num };
   for (const k in fits) if (d[k] !== undefined && !fits[k](d[k])) delete d[k];
   for (const k of ['saved', 'notes', 'learn', 'read']) if (usual[k] !== undefined) d[k] ??= usual[k];
   for (const [k, l] of Object.entries(d.learn)) if (!GAPS[l?.box] || !num(l.due)) delete d.learn[k];
@@ -495,14 +495,14 @@ function aboutView() {
 const deva = () => speechSynthesis.getVoices().find(v => /^(sa|hi|mr)(?![a-z])/i.test(v.lang));
 const english = () => ['en-IN', 'en'].map(l => speechSynthesis.getVoices().find(v => v.lang.replace('_', '-').startsWith(l))).find(Boolean);
 const voice = () => 'speechSynthesis' in window && (deva() ?? (scripts.roman && english()));
-let nudge;
+let nudge, spoken; // Held here, or a browser may forget the words and never say that they ended.
 function listen(id) {
   clearInterval(nudge);
   if (speechSynthesis.speaking) return speechSynthesis.cancel();
   const v = voice(), i = index.get(id); if (!v) return;
   const words = lines(i, deva() ? 'devanagari' : 'roman').join(' , ').replace(/[@।॥|]/g, ' ').replace(/[ऽ'’]/g, ''), u = new SpeechSynthesisUtterance(words);
   u.voice = v; u.lang = v.lang.replace('_', '-'); // Android writes hi_IN
-  u.rate = me.rate ?? .7; u.onend = u.onerror = () => clearInterval(nudge);
+  u.rate = me.rate ?? .7; spoken = u; u.onend = u.onerror = () => { if (spoken === u) clearInterval(nudge); };
   speechSynthesis.speak(u); say(t('device'));
   if (!v.localService && !/Android/.test(navigator.userAgent)) nudge = setInterval(() => { speechSynthesis.pause(); speechSynthesis.resume(); }, 1e4); // Chrome on a computer falls silent after about 15 seconds otherwise; on Android a pause would end it
 }
@@ -510,7 +510,7 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.27', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.28', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });
