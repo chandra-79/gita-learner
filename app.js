@@ -271,7 +271,7 @@ const PAGES = {
   gita: () => inner(t('gita'), `<div class="prose" lang="en" dir="ltr">${GITA}</div>`, 18),
   keys: () => inner(t('keys'), `<ul class="list">${[['← →', `${t('back')} / ${t('next')}`], ['/', t('search')], ['R', t('markRead')], ['B', t('save')], ['N', t('note')], ['L', t('listen')], ['A', t('size')], ['P', t('plans')], ['Q', t('quiz')], ['?', t('keys')]].map(([k, w]) => `<li class="row"><kbd>${k}</kbd><span>${w}</span></li>`).join('')}</ul>`),
 };
-const EX = explore({ t, esc, inner, page, back, rowOf, get, me, name, tag, verses: () => text.verses, roman: async () => { await needScript('roman'); return scripts.roman.verses; } });
+const EX = explore({ t, spelt: s => spelt(s), esc, inner, page, back, rowOf, get, me, name, tag, verses: () => text.verses, roman: async () => { await needScript('roman'); return scripts.roman.verses; } });
 const listOf = (ids, when) => ids.length ? `<ul class="list">${ids.filter(k => index.has(k)).map(k => rowOf(k, k, when && new Intl.DateTimeFormat(me.lang, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(when[k]))).join('')}</ul>` : `<p class="soft">${t('empty')}</p>`;
 let stop = 0;
 function tour() {
@@ -339,6 +339,15 @@ const saveAs = (blob, file) => { const a = Object.assign(document.createElement(
 
 // Searching ignores accents, and "sh" counts as "s", so "Kurukshetra", "kuruksetra" and "kurukṣetra" find the same verses.
 const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/sh/g, 's').replace(/ch/g, 'c');
+// The same Sanskrit word is written in more than one way: शान्ति and शांति, सञ्जय and संजय, యోగమ్ and యోగం, ধৰ্ম and ধর্ম.
+// The letters of these scripts stand in the same order, so every script is read as Devanagari, with one spelling for all ways.
+const INDIC = /[\u0900-\u0d7f]/, OTHERS = { '\u09ce': 'त्', '\u09f0': 'र', '\u09f1': 'व', '\u0b71': 'व', '\u0a70': 'ं', '\u0a71': '', '\u0d57': 'ौ', '\u0d7a': 'ण्', '\u0d7b': 'न्', '\u0d7c': 'र्', '\u0d7d': 'ल्', '\u0d7e': 'ळ्', '\u0d7f': 'क्' };
+const spelt = s => s.normalize('NFC').replace(/[\u0980-\u0d7f]/g, c => OTHERS[c] ?? String.fromCharCode(0x900 + (c.charCodeAt(0) & 0x7f))).normalize('NFD')
+  .replace(/[़ऽ\u200b-\u200d²³⁴’']/g, '').replace(/ँ/g, 'ं').replace(/ॐ/g, 'ओं').replace(/[ङञ]्(?=[क-ह])|ण्(?=[ट-ढ])|न्(?=[त-ध])|म्(?=[प-भ]|[^\p{L}\p{M}]|$)/gu, 'ं')
+  .replace(/ं(?=[नम]्)/g, '').replace(/(र्[क-ह])्[क-ह]/g, (all, one) => all.endsWith(one.slice(-1)) ? one : all).replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+// आत्मा is joined to the word before it in the verse: महात्मा, नात्मानम्.
+const SIGN = { 'आ': 'ा', 'इ': 'ि', 'ई': 'ी', 'उ': 'ु', 'ऊ': 'ू', 'ऋ': 'ृ', 'ए': 'े', 'ऐ': 'ै', 'ओ': 'ो', 'औ': 'ौ' };
+const joined = (verse, w) => (w[0] === 'अ' ? ['अ', 'ो', 'े', 'ा'] : [w[0], SIGN[w[0]] ?? w[0]]).some(c => verse.includes(c + w.slice(1)));
 let hay, shut, mine, asked = '';
 // The digits of every script as 0 to 9. Each script's digits stand together, and its nought comes first.
 const digits = s => s.replace(/\p{Nd}/gu, d => { let c = d.codePointAt(0), n = 0; while (n < 9 && /\p{Nd}/u.test(String.fromCodePoint(c - 1))) { c--; n++; } return n; });
@@ -424,7 +433,7 @@ async function find(q) {
   await needScript('roman');
   const close = x => x.replace(/[^\p{L}\p{M}]/gu, '');
   hay ??= text.verses.map((v, i) => plain([...v.sa, ...lines(i, 'roman'), ...v.en].join(' '))); shut ??= hay.map(close);
-  if (mine?.script !== me.script) { const all = me.script === 'devanagari' ? hay.map(() => '') : text.verses.map((v, i) => lines(i, me.script).join(' ').normalize()); mine = { script: me.script, all, shut: all.map(close) }; }
+  if (mine?.script !== me.script) { const all = me.script === 'devanagari' ? hay.map(() => '') : text.verses.map((v, i) => lines(i, me.script).join(' ').normalize()); mine = { script: me.script, all, shut: all.map(close), spelt: text.verses.map((v, i) => spelt(v.sa.join(' ') + (all[i] && ' | ' + all[i]))) }; }
   let p = plain(q), first = p;
   const own = i => mine.all[i], look = fits => text.verses.map((v, i) => i).filter(fits);
   const starts = (h, w) => { for (let n = h.indexOf(w); n >= 0; n = h.indexOf(w, n + 1)) if (!n || !/[a-z]/.test(h[n - 1])) return n; return -1; };
@@ -434,6 +443,10 @@ async function find(q) {
   const words = q.split(/[^\p{L}\p{M}\p{N}]+/u).filter(w => w && !SMALL.has(w.toLowerCase()));
   if (!hits.length && p.length > 6) { const c = close(p), o = close(q); hits = look(i => shut[i].includes(c) || mine.shut[i].includes(o)); } // karmanye vadhikaraste is one word there
   if (!hits.length && words.length) { first = plain(words[0]); hits = look(i => words.every(w => { const x = plain(w); return x.length > 3 ? hay[i].includes(x) || own(i).includes(w) : starts(hay[i], x) >= 0 || own(i).includes(w); })); }
+  if (!hits.length && INDIC.test(q)) {
+    const w = spelt(q), one = w.replace(/ /g, ''), tight = i => mine.spelt[i].replace(/ /g, '');
+    for (const fits of [i => mine.spelt[i].includes(w), i => one.length > 3 && tight(i).includes(one), i => w.split(' ').every(x => mine.spelt[i].includes(x)), i => w.split(' ').every(x => joined(mine.spelt[i], x.replace(/^(.{3,})ं$/, '$1'))) ]) if (w && !hits.length) hits = look(fits);
+  }
   let near = null;
   if (!hits.length && p.length > 3) { const h = loose(p); if (h !== p || /t/.test(h)) hits = look(i => loose(hay[i]).includes(h)); }
   if (!hits.length && words.length) {
@@ -510,7 +523,7 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.30', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.31', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });
