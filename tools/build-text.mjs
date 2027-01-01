@@ -47,9 +47,10 @@ const HABIT = {
   telugu: s => anusvara(s, 0x0c00), kannada: s => anusvara(s, 0x0c80), gujarati: s => anusvara(s, 0x0a80),
   malayalam: s => s.replace(/ര്(?=[ക-ഹ])(?!യ)/g, 'ർ').replace(/മ്(?=\s|$)/g, 'ം').replace(/ന്(?=\s|$)/g, 'ൻ'),
   roman: s => s.replace(/~(?=l)/g, 'm̐'),
-  tamil: s => s.replace(/ம்²/g, 'ம்').replace(/ம்³(?=ல்ல)/g, 'ம்').replace(/\.\.$/, '॥').replace(/\.$/, '।'),
-  bengali: s => s.replace(/(?<=[ক-হা-ৌৰৱঅ-ঔ])য/g, 'য়').replace(/ত্(?=[সকপ\s]|$)/g, 'ৎ'),
-  odia: s => s.replace(/ଵ/g, 'ୱ').replace(/(?<=[କ-ହା-ୌ୍ଅ-ଔୱ])ଯ/g, 'ୟ'),
+  tamil: s => s.replace(/\(அ\)\(அ\)/g, '(ஆ)').replace(/ம்²/g, 'ம்').replace(/ம்³(?=ல்ல)/g, 'ம்').replace(/\.\.$/, '॥').replace(/\.$/, '।'),
+  // ঽ stands for a swallowed vowel, so ayam after it is not the start of a word: শাশ্বতোঽয়ং, but যশোঽযশঃ.
+  bengali: s => s.replace(/(?<=[ক-হা-ৌৰৱঅ-ঔ])য|(?<=ঽ)য(?=[ংম])/g, 'য়').replace(/ত্(?=[সকপ\s]|$)/g, 'ৎ'),
+  odia: s => s.replace(/ଵ/g, 'ୱ').replace(/(?<=[କ-ହା-ୌ୍ଅ-ଔୱ])ଯ|(?<=ଽ)ଯ(?=[ଂମ])/g, 'ୟ'),
   gurmukhi: s => s.replace(/ऽ/g, '’').replace(/ृ/g, '੍ਰਿ').replace(/ॄ/g, '੍ਰੀ').replace(/ऋ/g, 'ਰਿ').replace(/(\u0a36|\u0a38\u0a3c)\u0a3c*/g, '\u0a36'),
 };
 HABIT.assamese = HABIT.bengali;
