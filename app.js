@@ -510,7 +510,7 @@ function listen(id) {
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 
-const RELEASE = '3.2.26', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
+const RELEASE = '3.2.27', RATES = [.5, .7, 1], usual = l => l === 'en' ? 'devanagari' : LANGS[l][1];
 // Fills the sheet. Short messages move into it while it is open, because the page behind it is covered.
 function openSheet(html, kind = '') { const note = $('#say'); sheet.className = kind; sheet.innerHTML = html; sheet.append(note); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('close', () => { document.body.append($('#say')); sheet.className = ''; sheet.removeAttribute('aria-labelledby'); });
@@ -644,8 +644,10 @@ const DO = {
   restore: () => sheet.querySelector('[type=file]').click(),
 };
 document.addEventListener('toggle', e => { const k = e.target.dataset?.part; if (k && e.target.isConnected && e.target.open !== (me.open?.[k] ?? k === me.lang)) { me.open = { ...me.open, [k]: e.target.open }; keep(); } }, true);
+let pressedOn = null; // words chosen by dragging can end outside the sheet, which is no click outside it
+document.addEventListener('pointerdown', e => { pressedOn = e.target; }, true);
 document.addEventListener('click', e => {
-  if (e.target === sheet) return sheet.close();
+  if (e.target === sheet) { if (pressedOn === sheet) sheet.close(); return; }
   if (e.target.closest('.skip')) { e.preventDefault(); main.focus(); return; } // stays on this page
   if (e.target.closest('[rel=next], [rel=plan]') && $('main [data-do=read]')) markRead(me.at); // only from a verse, not from a chapter or poem page
   const b = e.target.closest('button'); if (!b) return;
